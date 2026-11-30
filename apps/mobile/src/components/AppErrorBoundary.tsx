@@ -13,10 +13,19 @@ function ErrorContent({ onReset }: { onReset: () => void }) {
   const { tokens } = useTheme()
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 }}>
-      <Text accessibilityRole="header" style={{ ...tokens.typography.title, color: tokens.color.textPrimary }}>
+      <Text
+        accessibilityRole="header"
+        style={{ ...tokens.typography.title, color: tokens.color.textPrimary }}
+      >
         برنامه با خطا روبه‌رو شد
       </Text>
-      <Text style={{ ...tokens.typography.body, color: tokens.color.textSecondary, textAlign: 'center' }}>
+      <Text
+        style={{
+          ...tokens.typography.body,
+          color: tokens.color.textSecondary,
+          textAlign: 'center',
+        }}
+      >
         داده‌های محلی شما پاک نشده‌اند. دوباره تلاش کنید یا بین بخش‌های سوپرآپ جابه‌جا شوید.
       </Text>
       <Button label="تلاش دوباره" onPress={onReset} />
@@ -24,10 +33,7 @@ function ErrorContent({ onReset }: { onReset: () => void }) {
   )
 }
 
-export class AppErrorBoundary extends Component<
-  { children: ReactNode; resetKey?: string },
-  State
-> {
+export class AppErrorBoundary extends Component<{ children: ReactNode; resetKey?: string }, State> {
   override state: State = { hasError: false, generation: 0 }
 
   static getDerivedStateFromError() {

@@ -198,8 +198,8 @@ describe('Independent service auth', () => {
     await act(async () => {
       fireEvent.press(getByLabelText('ارسال'))
     })
-    await waitFor(() => expect(getByLabelText('شما: پاسخ آزمایشی اپراتور')).toBeTruthy())
-    expect(within(getByLabelText('شما: پاسخ آزمایشی اپراتور')).getByText('ارسال‌شده')).toBeTruthy()
+    await waitFor(() => expect(getByLabelText(/^شما: پاسخ آزمایشی اپراتور/)).toBeTruthy())
+    expect(within(getByLabelText(/^شما: پاسخ آزمایشی اپراتور/)).getByText('ارسال‌شده')).toBeTruthy()
     await act(async () => {
       fireEvent.press(getByLabelText('بازگشت'))
     })

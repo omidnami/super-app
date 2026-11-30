@@ -215,7 +215,7 @@ afterEach(async () => {
 })
 
 describe('encrypted accounting cache', () => {
-  it('stores only ciphertext and removes legacy plaintext financial columns', async () => {
+  it('stores encrypted payloads with bounded filter metadata and removes legacy plaintext columns', async () => {
     const repository = createRepository()
     await repository.upsert(OWNER_ID, document(), SYNCED_AT)
     await repository.saveDashboard(OWNER_ID, dashboard, SYNCED_AT)
@@ -232,6 +232,11 @@ describe('encrypted accounting cache', () => {
       'synced_at',
       'expires_at',
       'payload_ciphertext',
+      'document_type',
+      'document_status',
+      'search_code',
+      'search_counterparty_name',
+      'search_description',
     ])
     for (const legacyColumn of [
       'code',

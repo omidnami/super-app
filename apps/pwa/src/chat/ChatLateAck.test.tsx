@@ -94,6 +94,7 @@ function setupLateAckChat() {
           api={api}
           ownerId="scope_1"
           operatorId="op_42"
+          permissions={['chat.read', 'chat.write']}
           sendTimeoutMs={10}
           onBack={() => undefined}
         />

@@ -137,31 +137,31 @@ function AppContent() {
     <>
       <AppErrorBoundary resetKey={activeModule}>
         <MiniAppShell module={activeModule} title={meta.title} subtitle={meta.subtitle}>
-        {activeModule === 'superapp' ? (
-          <>
-            <CrmLocal />
-            <ViewGallery tab={galleryTab} onChange={setGalleryTab} />
-          </>
-        ) : (
-          <ServiceSessionProvider
-            key={activeModule}
-            service={activeModule}
-            storage={mobileAuthStorage}
-            adapter={authAdapter}
-            onLogout={
-              activeModule === 'messaging'
-                ? handleMessagingLogout
-                : activeModule === 'account'
-                  ? handleAccountLogout
-                  : undefined
-            }
-          >
-            <ServiceAuthBoundary fallback={<AuthDemo />}>
-              <ServiceLogoutButton />
-              {activeModule === 'messaging' ? <MessagingHub /> : <AccountShop />}
-            </ServiceAuthBoundary>
-          </ServiceSessionProvider>
-        )}
+          {activeModule === 'superapp' ? (
+            <>
+              <CrmLocal />
+              <ViewGallery tab={galleryTab} onChange={setGalleryTab} />
+            </>
+          ) : (
+            <ServiceSessionProvider
+              key={activeModule}
+              service={activeModule}
+              storage={mobileAuthStorage}
+              adapter={authAdapter}
+              onLogout={
+                activeModule === 'messaging'
+                  ? handleMessagingLogout
+                  : activeModule === 'account'
+                    ? handleAccountLogout
+                    : undefined
+              }
+            >
+              <ServiceAuthBoundary fallback={<AuthDemo />}>
+                <ServiceLogoutButton />
+                {activeModule === 'messaging' ? <MessagingHub /> : <AccountShop />}
+              </ServiceAuthBoundary>
+            </ServiceSessionProvider>
+          )}
         </MiniAppShell>
       </AppErrorBoundary>
       <MobileNavigation activeModule={activeModule} onModuleChange={setActiveModule} />

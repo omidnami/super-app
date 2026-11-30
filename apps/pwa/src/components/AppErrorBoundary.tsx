@@ -22,12 +22,16 @@ export class AppErrorBoundary extends Component<{ children: ReactNode; resetKey?
     this.setState((current) => ({ hasError: false, generation: current.generation + 1 }))
   }
 
-  render() {
+  override render() {
     if (!this.state.hasError) {
       return <Fragment key={this.state.generation}>{this.props.children}</Fragment>
     }
     return (
-      <main role="alert" className="app-error-boundary" style={{ padding: 24, textAlign: 'center' }}>
+      <main
+        role="alert"
+        className="app-error-boundary"
+        style={{ padding: 24, textAlign: 'center' }}
+      >
         <h1>برنامه با خطا روبه‌رو شد</h1>
         <p>داده‌های محلی شما پاک نشده‌اند. دوباره تلاش کنید یا بین بخش‌های سوپرآپ جابه‌جا شوید.</p>
         <button type="button" className="ui-button" onClick={this.reset}>

@@ -166,13 +166,14 @@ function withTheme(children: ReactNode) {
   )
 }
 
-function chatScreen() {
+function chatScreen(permissions: string[] = ['chat.write']) {
   return withTheme(
     <ChatScreen
       conversation={conversation}
       api={api}
       ownerId="scope_1"
       operatorId="op_42"
+      permissions={permissions}
       onBack={() => undefined}
     />,
   )
@@ -246,6 +247,25 @@ afterEach(() => {
 })
 
 describe('native chat and media accessibility', () => {
+  it('keeps chat history readable while denying all write controls without chat.write', async () => {
+    const view = await render(chatScreen(['chat.read']))
+    expect(view.getByLabelText('تاریخچه پیام‌ها')).toBeTruthy()
+    expect(view.getByText('اجازه ارسال پیام ندارید.')).toBeTruthy()
+    expect(view.queryByLabelText('متن پیام')).toBeNull()
+    expect(view.queryByLabelText('انتخاب فایل پیوست')).toBeNull()
+    expect(view.queryByLabelText('ضبط پیام صوتی')).toBeNull()
+    expect(view.queryByRole('button', { name: 'ارسال' })).toBeNull()
+    expect(chatState.send).not.toHaveBeenCalled()
+  })
+
+  it('shows write controls only when chat.write is present', async () => {
+    const view = await render(chatScreen(['chat.read', 'chat.write']))
+    expect(view.getByLabelText('متن پیام')).toBeTruthy()
+    expect(view.getByLabelText('انتخاب فایل پیوست')).toBeTruthy()
+    expect(view.getByLabelText('ضبط پیام صوتی')).toBeTruthy()
+    expect(view.getByRole('button', { name: 'ارسال' })).toBeTruthy()
+  })
+
   it('exposes busy history and loading regions', async () => {
     chatState = { ...chatState, messages: [], status: 'loading' }
     const view = await render(chatScreen())

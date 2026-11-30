@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -362,7 +362,15 @@ export function ChatScreen({
     onUploaded: setReadyAttachment,
   })
   const resetUpload = upload.reset
+  const canWrite = permissions.includes('chat.write')
+  const canWriteRef = useRef(canWrite)
+
+  useLayoutEffect(() => {
+    if (canWriteRef.current && !canWrite) resetUpload()
+    canWriteRef.current = canWrite
+  }, [canWrite, resetUpload])
   const selectPendingFile = (file: MediaFile) => {
+    if (!canWriteRef.current) return
     setPendingFile(file)
     setReadyAttachment(null)
     setSendingMutationId(null)
@@ -408,13 +416,15 @@ export function ChatScreen({
   }, [chat.lastDeliveredMutationId, sendingMutationId, resetUpload])
 
   const submit = async () => {
+    if (!canWrite || !canWriteRef.current) return
     let attachment = readyAttachment
     if (pendingFile && !attachment) {
       const uploaded = await upload.upload(pendingFile)
-      if (!uploaded.ok || !uploaded.attachment) return
+      if (!canWriteRef.current || !uploaded.ok || !uploaded.attachment) return
       attachment = uploaded.attachment
       setReadyAttachment(attachment)
     }
+    if (!canWriteRef.current) return
     submittedTextRef.current = text
     const result = await chat.send(text, attachment || undefined)
     if (result.ok && result.clientMutationId) setSendingMutationId(result.clientMutationId)
@@ -527,59 +537,71 @@ export function ChatScreen({
         ) : null}
       </ScrollView>
 
-      <View style={{ gap: tokens.spacing.xs }}>
-        <View style={styles.mediaControls}>
-          <AttachmentPicker
-            disabled={chat.isOffline || upload.status === 'uploading'}
-            onSelect={selectPendingFile}
-            onError={(error) => setMediaError(error.message)}
-          />
-          {canSendVoice(conversation.source) ? (
-            <VoiceRecorder
-              disabled={chat.isOffline || upload.status === 'uploading'}
-              onRecorded={selectPendingFile}
-              onError={(error) => setMediaError(error.message)}
-            />
-          ) : null}
-        </View>
-        <UploadProgress
-          status={upload.status}
-          progress={upload.progress}
-          error={upload.error || mediaError || undefined}
-          onCancel={upload.cancel}
-          onRetry={() => void upload.retry()}
-        />
-        {pendingFile ? (
-          <View style={[styles.pendingFile, { borderColor: tokens.color.border }]}>
-            <Text
-              style={{ ...tokens.typography.caption, color: tokens.color.textSecondary, flex: 1 }}
-            >
-              {pendingFile.name} · {formatFileSize(pendingFile.size)}
-            </Text>
-            <Button
-              label="حذف"
-              variant="ghost"
-              size="sm"
-              disabled={upload.status === 'uploading'}
-              onPress={() => {
-                setPendingFile(null)
-                setReadyAttachment(null)
-                setSendingMutationId(null)
-                resetUpload()
+      {canWrite ? (
+        <>
+          <View style={{ gap: tokens.spacing.xs }}>
+            <View style={styles.mediaControls}>
+              <AttachmentPicker
+                disabled={chat.isOffline || upload.status === 'uploading'}
+                onSelect={selectPendingFile}
+                onError={(error) => setMediaError(error.message)}
+              />
+              {canSendVoice(conversation.source) ? (
+                <VoiceRecorder
+                  disabled={chat.isOffline || upload.status === 'uploading'}
+                  onRecorded={selectPendingFile}
+                  onError={(error) => setMediaError(error.message)}
+                />
+              ) : null}
+            </View>
+            <UploadProgress
+              status={upload.status}
+              progress={upload.progress}
+              error={upload.error || mediaError || undefined}
+              onCancel={upload.cancel}
+              onRetry={() => {
+                if (canWriteRef.current) void upload.retry()
               }}
             />
+            {pendingFile ? (
+              <View style={[styles.pendingFile, { borderColor: tokens.color.border }]}>
+                <Text
+                  style={{
+                    ...tokens.typography.caption,
+                    color: tokens.color.textSecondary,
+                    flex: 1,
+                  }}
+                >
+                  {pendingFile.name} · {formatFileSize(pendingFile.size)}
+                </Text>
+                <Button
+                  label="حذف"
+                  variant="ghost"
+                  size="sm"
+                  disabled={upload.status === 'uploading'}
+                  onPress={() => {
+                    setPendingFile(null)
+                    setReadyAttachment(null)
+                    setSendingMutationId(null)
+                    resetUpload()
+                  }}
+                />
+              </View>
+            ) : null}
           </View>
-        ) : null}
-      </View>
 
-      <MessageComposer
-        value={text}
-        onChangeText={setText}
-        onSend={() => void submit()}
-        disabled={chat.isOffline}
-        sending={chat.isSending || upload.status === 'uploading'}
-        allowEmpty={Boolean(pendingFile)}
-      />
+          <MessageComposer
+            value={text}
+            onChangeText={setText}
+            onSend={() => void submit()}
+            disabled={chat.isOffline}
+            sending={chat.isSending || upload.status === 'uploading'}
+            allowEmpty={Boolean(pendingFile)}
+          />
+        </>
+      ) : (
+        <Text style={{ color: tokens.color.textSecondary }}>اجازه ارسال پیام ندارید.</Text>
+      )}
 
       <AssignmentSheet
         key={`assign-${actions.conversation.id}-${actions.conversation.status}-${actions.conversation.assignee?.id || ''}`}

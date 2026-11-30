@@ -75,7 +75,7 @@ export function createSocketIoHubTransport(): HubTransport {
 
       let settled = false
       let authenticated = false
-      let timeout: number | null = null
+      let timeout: ReturnType<typeof setTimeout> | null = null
       const onConnect = () => emit({ type: 'connect' })
       const onChat = (message: HubMessage) => emit({ type: 'chat', message })
       const onChatError = (error: HubAck) => emit({ type: 'chat_error', error })

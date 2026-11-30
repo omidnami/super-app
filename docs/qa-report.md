@@ -1,8 +1,8 @@
 # گزارش QA و Hardening سوپرآپ
 
 - استپ: STEP-17
-- تاریخ: 2026-11-29
-- وضعیت: در حال اجرا
+- تاریخ: 2026-11-30
+- وضعیت: تکمیل‌شده برای MVP؛ Production تا رفع Blockerهای Backend و Residualهای امنیتی NO-GO است.
 - دامنه: موبایل Expo، PWA، Packageهای مشترک و Bundleهای Build
 - مراجع فقط‌خواندایی: `planet/` و `support-hub/` بررسی یا تغییر نمی‌شوند.
 
@@ -30,8 +30,18 @@
 | Medium | Crash رندر می‌توانست کل اپ را سفید کند | Error Boundary ریشه و ماژول با Retry/Reset و بدون نمایش خطای حساس |
 | Medium | KDF Import می‌توانست تا ۱۰ میلیون تکرار بخواهد | سقف پذیرش ۱ میلیون تکرار؛ Backup پیش از خواندن Size Check و پاک‌سازی Copy موقت |
 | Medium | CRM فقط با Lock دستی قفل می‌شد | Auto-lock هنگام Background/Inactive |
-| Low | مجوز پیش‌فرض عملیات گفتگو Fail-open بود | نبودن `operatorLevel` به Deny تغییر کرد؛ کنترل `chat.write` در ادامه تکمیل می‌شود |
+| Low | مجوز پیش‌فرض عملیات گفتگو Fail-open بود | نبودن `operatorLevel` به Deny تغییر کرد؛ Composer/File/Voice/Send فقط با `chat.write` فعال می‌شوند و با حذف مجوز Upload نیمه‌کاره پاک می‌شود |
 | Low | پیام آزمایشی Hub به User/Robot ثابت ارسال می‌شد | Action حذف شد؛ ارسال فقط از گفتگوی انتخاب‌شده انجام می‌شود |
+
+### رفع‌های تکمیل‌شده
+
+- Release Guard، SecureStore، Logout/Expiry/Refresh، Hub Cancellation/Backoff و API Deadline/Retry.
+- Error Boundary ریشه/ماژول، Malformed Message Validation، URL Validation و HTTP `no-store`.
+- Indexهای Migration 5، فیلتر/صفحه‌بندی پیش از Decrypt، Shared Mobile DB و Cache Scope Recovery.
+- PWA Cache نسخه‌دار بر پایهٔ Hash Build، حذف Cache قدیمی و پاک‌سازی Cache ناقص در Quota Error.
+- Focus Trap دیالوگ‌ها، Form Error Association، Card/List Semantics، Chat Attachment Semantics، Contrast Tokenها، Live Regionها و Large Text.
+- `chat.write` اکنون برای Composer، فایل، Voice و Send اجباری است؛ کاربر Read-only فقط تاریخچه را می‌بیند.
+- CRM Auto-lock در Background، PIN Attempt Throttling و سقف Work Factor ورودی Backup.
 
 ### کنترل‌های تمیز
 
@@ -79,7 +89,13 @@
 
 ## نتیجه تست و Build
 
-پس از تکمیل رفع‌ها ثبت می‌شود.
+- Lint: موفق با `--max-warnings=0`
+- TypeScript: موفق در همهٔ Workspaceها
+- Test: **۵۹۶ تست موفق** (۱۵ Package + ۴۹۰ PWA + ۹۱ Mobile)
+- PWA Build با Demo صریح: موفق؛ JavaScript حدود ۴۶۷KB و CSS حدود ۲۱KB
+- Expo Export Android/iOS: موفق؛ Bundle JavaScript هر پلتفرم حدود ۱٫۶MB
+- Chrome Verify: Manifest/Service Worker/Icons/Precache/No Sensitive Cache/No Persistent Auth/Responsive/Offline Shell همگی موفق
+- Cache Build واقعی: `superapp-static-64c3380db9b9` شامل Entryهای هش‌دار JS/CSS
 
 ## Blockerها و Issues باقی‌مانده
 
@@ -89,4 +105,7 @@
 - `BLK-06`: Proxy امن Attachment/Voice در Production آماده نیست.
 - `BLK-08`: Retention فروشگاه و تصمیم نهایی محصول/امنیت باقی است.
 - `BLK-10`: `npm audit --omit=dev` سه Moderate در زنجیرهٔ Expo Fingerprint/Minimatch دارد؛ High/Critical گزارش نشد. Downgrade اجباری Expo انجام نمی‌شود.
-- رمزنگاری at-rest کامل SQLite/Cache رسانه و KDF خارج از Main Thread اگر تا پایان استپ جمع‌آوری نشوند، به‌عنوان Residual Risk Production ثبت می‌شوند.
+- Residual Production: SQLite و Cache رسانه در سطح فایل کاملاً رمزنگاری نشده‌اند؛ SQLCipher/رمزنگاری Payload و سیاست پاک‌سازی Media باید پیش از Release نهایی شود.
+- Residual Production: PBKDF2 CRM همچنان روی Main Thread اجرا می‌شود؛ نیاز به Native/Worker KDF و Device Benchmark دارد.
+- Residual Production: Budget/Concurrency رسانه، Keyset Pagination در Insert/Delete هم‌زمان و Virtualization لیست‌های خیلی بلند باید در STEP-18 یا Iteration بعدی سنجیده شوند.
+- VoiceOver/TalkBack/NVDA و Cold Start فیزیکی به‌دلیل نبود Simulator/Device در این محیط Verify نشده‌اند.

@@ -60,7 +60,7 @@ Cacheهای زیر هرگز ذخیره نمی‌شوند:
 VITE_PLANET_API_URL=https://planet.example.test
 ```
 
-در نبود این مقدار، Adapterهای Mock موجود استفاده می‌شوند. با تنظیم این مقدار، PWA برای Hub از Socket.IO Transport و Ticket Adapter واقعی استفاده می‌کند:
+در Development یا Build با `VITE_DEMO_MODE=true`، Adapterهای Mock استفاده می‌شوند. Production بدون این Flag یا Auth Adapter واقعی Fail-Closed است و صفحهٔ «Production پیکربندی نشده» را نشان می‌دهد. با تنظیم URL، PWA برای Hub از Socket.IO Transport و Ticket Adapter واقعی استفاده می‌کند:
 
 - `POST /api/v1/chat/connection-ticket` با Bearer Token سرویس پیام‌رسان و `cache: 'no-store'`
 - اعتبارسنجی HTTPS برای Planet و WSS برای Hub؛ HTTP/WS فقط در توسعهٔ localhost
@@ -75,6 +75,9 @@ VITE_PLANET_API_URL=https://planet.example.test
 npm run dev --workspace @superapp/pwa
 npm run test --workspace @superapp/pwa
 npm run build --workspace @superapp/pwa
+
+# Build نمایشی با Mock صریح
+VITE_DEMO_MODE=true npm run build:pwa
 ```
 
 تست‌های این استپ شامل Manifest و آیکن‌ها، Registration تولیدی، تزریق Assetهای Build، سیاست Cache Service Worker، عدم ذخیرهٔ Ticket/Session، Banner آفلاین، ناوبری سه‌مقصدی و قرارداد Breakpointهای Responsive هستند.

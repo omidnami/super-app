@@ -56,7 +56,7 @@ function message(id: string, text: string): CanonicalMessage {
 const api = {} as ConversationApi
 let chatState: UseChatResult
 
-function chatScreen() {
+function chatScreen(permissions: string[] = ['chat.write']) {
   return (
     <AppThemeProvider>
       <ChatScreen
@@ -64,6 +64,7 @@ function chatScreen() {
         api={api}
         ownerId="scope_1"
         operatorId="op_42"
+        permissions={permissions}
         onBack={() => undefined}
       />
     </AppThemeProvider>
@@ -108,6 +109,26 @@ beforeEach(() => {
 })
 
 describe('ChatScreen accessibility', () => {
+  it('keeps chat history readable while denying all write controls without chat.write', () => {
+    const { rerender } = render(chatScreen(['chat.read']))
+    expect(screen.getByRole('log', { name: 'تاریخچه پیام‌ها' })).toBeInTheDocument()
+    expect(screen.getByText('اجازه ارسال پیام ندارید.')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'متن پیام' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'انتخاب فایل برای ارسال' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'ضبط پیام صوتی' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'ارسال' })).not.toBeInTheDocument()
+    expect(chatState.send).not.toHaveBeenCalled()
+
+    rerender(chatScreen([]))
+    expect(screen.queryByRole('textbox', { name: 'متن پیام' })).not.toBeInTheDocument()
+    rerender(chatScreen(['chat.read', 'chat.write']))
+    expect(screen.getByRole('textbox', { name: 'متن پیام' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'انتخاب فایل برای ارسال' })).toBeInTheDocument()
+    rerender(chatScreen(['chat.read']))
+    expect(screen.queryByRole('textbox', { name: 'متن پیام' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'انتخاب فایل برای ارسال' })).not.toBeInTheDocument()
+  })
+
   it('exposes a keyboard-focusable log with a busy loading region', () => {
     chatState = { ...chatState, messages: [], status: 'loading' }
     render(chatScreen())

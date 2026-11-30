@@ -70,10 +70,10 @@ describe('design tokens', () => {
     }
   })
 
-  it('preserves preset accents that already meet every contrast requirement', () => {
-    expect(createThemeTokens('light', '#2563EB').color.primary).toBe('#2563EB')
-    expect(createThemeTokens('light', '#7C3AED').color.primary).toBe('#7C3AED')
-    expect(createThemeTokens('dark', '#F97316').color.primary).toBe('#F97316')
+  it('adjusts only accents that need contrast correction and preserves the rest', () => {
+    expect(createThemeTokens('light', '#2563EB').color.primary).toBe('#2461E5')
+    expect(createThemeTokens('light', '#7C3AED').color.primary).toBe('#7939E7')
+    expect(createThemeTokens('dark', '#F97316').color.primary).toBe('#F9771C')
   })
 
   it('keeps control borders at AA non-text contrast against adjacent surfaces', () => {

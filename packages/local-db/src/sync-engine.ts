@@ -58,7 +58,7 @@ export class SyncEngine {
       const messages = new MessageRepository(transaction)
       const syncState = new SyncStateRepository(transaction)
 
-      for (let index = 0; index < changes.length; ) {
+      for (let index = 0; index < changes.length;) {
         const first = changes[index]!
         let end = index + 1
         while (end < changes.length) {

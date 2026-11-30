@@ -442,10 +442,9 @@ export class MessageRepository {
     syncedAt: string,
     syncVersion = 0,
     force = false,
-    syncVersions?: number[],
   ) {
-    for (const [batchIndex, batch] of batches(messages).entries()) {
-      const rows = batch.map((message, index) => ({
+    for (const batch of batches(messages)) {
+      const rows = batch.map((message) => ({
         owner_id: ownerId,
         server_id: message.id,
         conversation_id: message.conversation_id,
@@ -849,9 +848,7 @@ async function encodeAccountingSearch(ownerId: string, value: string) {
   if (!globalThis.crypto?.subtle) {
     throw new Error('Accounting cache requires a search encoder on this platform.')
   }
-  const input = new TextEncoder().encode(
-    `superapp.accounting.search.v1\0${ownerId}\0${value}`,
-  )
+  const input = new TextEncoder().encode(`superapp.accounting.search.v1\0${ownerId}\0${value}`)
   const digest = await globalThis.crypto.subtle.digest('SHA-256', input)
   return Array.from(new Uint8Array(digest).slice(0, 12), (byte) =>
     byte.toString(16).padStart(2, '0'),
@@ -909,7 +906,7 @@ export class AccountingRepository {
     )
     this.now = options.now || (() => new Date())
     this.searchEncoder = options.searchEncoder
-    this.encodeSearchText = createAccountingSearchText(options.searchEncoder || encodeAccountingSearch)
+    this.encodeSearchText = createAccountSearchText(options.searchEncoder || encodeAccountingSearch)
   }
 
   private requireCipher() {

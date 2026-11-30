@@ -34,15 +34,8 @@ const stateLabels = {
 
 function HubDemo({ mode }: { mode: HubRuntimeMode }) {
   const { tokens } = useTheme()
-  const {
-    state,
-    error,
-    ticketExpiresAt,
-    bufferedCount,
-    retry,
-    disconnect,
-    subscribe,
-  } = useHubConnection()
+  const { state, error, ticketExpiresAt, bufferedCount, retry, disconnect, subscribe } =
+    useHubConnection()
   const [lastMessage, setLastMessage] = useState('')
 
   useEffect(

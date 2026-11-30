@@ -119,8 +119,9 @@ describe('AccountingScreen', () => {
 
     expect(await screen.findByText('مبلغ قابل دریافت')).toBeInTheDocument()
     expect(screen.getByText('داده قدیمی')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /آخرین سینک:/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /آفلاین هستید/ })).toBeInTheDocument()
+    expect(screen.getByText(/آخرین سینک:/)).toBeInTheDocument()
+    expect(screen.getByText(/آفلاین هستید/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'تلاش دوباره' })).toBeInTheDocument()
     expect(accountingCache.getDashboard).toHaveBeenCalledWith('scope_1')
     expect(accountingCache.listDocuments).toHaveBeenCalledWith('scope_1', { limit: 30 })
     expect(accountingApi.dashboard).not.toHaveBeenCalled()

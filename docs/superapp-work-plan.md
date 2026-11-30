@@ -40,11 +40,11 @@
 ### وضعیت کلی
 
 - کل استپ‌ها: **۲۲**
-- تمام‌شده: **۱۷**
-- در حال اجرا: **۱**
+- تمام‌شده: **۱۸**
+- در حال اجرا: **۰**
 - مسدود فعال: **۰**
 - باقی‌مانده: **۴**
-- درصد پیشرفت: **۷۷٫۳٪**
+- درصد پیشرفت: **۸۱٫۸٪**
 - Blockerهای ثبت‌شده: **۱۰**
 - Blockerهای باز: **۶**
 - Blockerهای Resolved: **۱**
@@ -80,7 +80,7 @@
 | STEP-14 | ماژول حسابداری فقط‌خواندنی | STEP-03 + STEP-04 + STEP-07 | Business | ۱–۲ روز | [x] |
 | STEP-15 | CRM کاملاً محلی | STEP-03 + STEP-04 | CRM | ۱–۲ روز | [x] |
 | STEP-16 | PWA آنلاین | STEP-04 + STEP-05 + APIها | PWA | ۱–۲ روز | [x] |
-| STEP-17 | Hardening امنیت، عملکرد و دسترس‌پذیری | همه ماژول‌ها | QA | ۱–۲ روز | [~] |
+| STEP-17 | Hardening امنیت، عملکرد و دسترس‌پذیری | همه ماژول‌ها | QA | ۱–۲ روز | [x] |
 | STEP-18 | E2E، Release Checklist و خروجی نهایی | STEP-17 | Release | ۱–۲ روز | [ ] |
 
 زمان‌ها تقریبی‌اند و شامل زمان انتظار تیم Backend نیستند. با اجرای موازی مسیرهای Backend، UI، CRM و Business، زمان کل می‌تواند به طور محسوسی کمتر شود.
@@ -873,7 +873,7 @@ STEP-03 → STEP-04 → STEP-05 → STEP-16
 **وابستگی:** همه ماژول‌ها
 **خروجی:** گزارش QA و رفع مشکلات Release Blocker
 
-- [~] **STEP-17 در حال اجرا**
+- [x] **STEP-17 تمام شد**
 
 ### پرامپت اجرا
 
@@ -985,6 +985,7 @@ Blockerها:
 | 2026-11-27 | STEP-14 | Done | lint، typecheck، format:check و ۲۶۵ تست (۱۵ Package + ۲۲۵ PWA + ۲۵ Mobile) پاس شد | PWA و Expo Export Android/iOS موفق | داشبورد، اسناد، جزئیات، تراکنش‌ها و گزارش تجمیعی فقط‌خواندنی، APIهای Planet، فیلتر بازه زمانی/نوع/وضعیت، Cache آفلاین AES-256-GCM با کلید SecureStore و Retention ۳۰ روزه، Stale Data و پاک‌سازی Cache/کلید هنگام Logout آماده‌اند؛ مستند در `docs/accounting.md`؛ استپ بعدی STEP-15 |
 | 2026-11-28 | STEP-15 | Done | lint، typecheck، format:check و ۳۰۹ تست (۱۵ Package + ۲۵۵ PWA + ۳۹ Mobile) پاس شد | PWA و Expo Export Android/iOS موفق | CRUD محلی مخاطب/برچسب/یادداشت/کار/تعامل، Search/Filter، ایزوله‌سازی مالک، قفل PIN با PBKDF2 و SecureStore، Backup/Import AES-256-GCM و دسترسی CRM بدون Auth/Network آماده‌اند؛ مستند در `docs/crm.md`؛ استپ بعدی STEP-16 |
 | 2026-11-28 | STEP-16 | Done | lint، typecheck، format:check و ۴۱۴ تست (۱۵ Package + ۳۶۰ PWA + ۳۹ Mobile) پاس شد؛ Verify واقعی Chrome در Desktop/Tablet/Mobile و Reload آفلاین موفق | PWA و Expo Export Android/iOS موفق | PWA نصب‌پذیر با Manifest/آیکن/Splash، Static Shell Cache شامل Assetهای Build، عدم Cache دادهٔ کسب‌وکار و HTTP no-store، Auth/Ticket حافظه‌ای، Hub واقعی قابل‌تنظیم با Mock Fallback، تم سراسری و Navigation Responsive آماده‌اند؛ مستند در `docs/pwa.md`؛ استپ بعدی STEP-17 |
+| 2026-11-30 | STEP-17 | Done | lint، typecheck، format:check و ۵۹۶ تست (۱۵ Package + ۴۹۰ PWA + ۹۱ Mobile) پاس شد؛ Chrome Verify و Offline Reload موفق | PWA Demo و Expo Export Android/iOS موفق | Release Guard/Fail-Closed، SecureStore، Logout/Expiry، Hub/API Cancellation و Retry، Error Boundary، `chat.write`، Contrast/Focus/Form/Chat a11y، CRM Auto-lock/Throttle، Index و Pagination پیش از Decrypt و PWA Cache نسخه‌دار آماده‌اند؛ Residualهای Production و Blockerها در `docs/qa-report.md` ثبت شدند؛ استپ بعدی STEP-18 |
 
 ---
 
@@ -1027,7 +1028,7 @@ Blockerها:
 - [x] حسابداری فقط‌خواندنی آماده است.
 - [x] CRM محلی آماده است.
 - [x] PWA آنلاین آماده است.
-- [ ] Hardening انجام شده است.
+- [x] Hardening انجام شده است.
 - [ ] E2E و Release انجام شده است.
 
 ---
@@ -1067,3 +1068,4 @@ Blockerها:
 | 1.28 | 2026-11-27 | تکمیل STEP-14، افزودن حسابداری فقط‌خواندنی، گزارش تجمیعی و Cache مالی رمزنگاری‌شده با Retention محدود |
 | 1.29 | 2026-11-28 | تکمیل STEP-15، افزودن CRM کاملاً محلی، قفل PIN، Backup/Import رمزنگاری‌شده، ایزوله‌سازی مالک و ۳۰۹ تست موفق |
 | 1.30 | 2026-11-28 | تکمیل STEP-16، PWA نصب‌پذیر، Cache محدود Static Shell، Session/Ticket حافظه‌ای، Hub واقعی قابل‌تنظیم، تم سراسری و ۴۱۴ تست موفق |
+| 1.31 | 2026-11-30 | تکمیل STEP-17، Release Guard و Fail-Closed، Hardening امنیت/عملکرد/دسترس‌پذیری، ۵۹۶ تست و گزارش QA |
