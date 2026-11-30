@@ -268,4 +268,107 @@ export const MIGRATIONS: Migration[] = [
       DELETE FROM sync_state WHERE dataset LIKE 'accounting:%';
     `,
   },
+  {
+    version: 5,
+    name: 'index_local_cache_query_paths',
+    sql: `
+      CREATE INDEX IF NOT EXISTS idx_conversations_owner_list
+        ON cached_conversations (owner_id, last_message_at DESC, server_id DESC)
+        WHERE deleted_at IS NULL;
+      CREATE INDEX IF NOT EXISTS idx_conversations_owner_source_list
+        ON cached_conversations (owner_id, source, last_message_at DESC, server_id DESC)
+        WHERE deleted_at IS NULL;
+      CREATE INDEX IF NOT EXISTS idx_conversations_owner_support_list
+        ON cached_conversations (owner_id, support_level, last_message_at DESC, server_id DESC)
+        WHERE deleted_at IS NULL;
+      CREATE INDEX IF NOT EXISTS idx_conversations_owner_status_list
+        ON cached_conversations (owner_id, status, last_message_at DESC, server_id DESC)
+        WHERE deleted_at IS NULL;
+      CREATE INDEX IF NOT EXISTS idx_conversations_owner_assignee_list
+        ON cached_conversations (owner_id, json_extract(assignee_json, '$.id'), last_message_at DESC, server_id DESC)
+        WHERE deleted_at IS NULL;
+      CREATE INDEX IF NOT EXISTS idx_conversations_owner_unread_list
+        ON cached_conversations (owner_id, unread_count, last_message_at DESC, server_id DESC)
+        WHERE deleted_at IS NULL AND unread_count > 0;
+
+      CREATE INDEX IF NOT EXISTS idx_messages_owner_conversation_list
+        ON cached_messages (owner_id, conversation_id, sent_at DESC, server_id DESC)
+        WHERE deleted_at IS NULL;
+
+      CREATE INDEX IF NOT EXISTS idx_orders_owner_list
+        ON cached_orders (owner_id, updated_at DESC, server_id DESC)
+        WHERE deleted_at IS NULL;
+      CREATE INDEX IF NOT EXISTS idx_orders_owner_status_list
+        ON cached_orders (owner_id, status, updated_at DESC, server_id DESC)
+        WHERE deleted_at IS NULL;
+
+      CREATE INDEX IF NOT EXISTS idx_products_owner_list
+        ON cached_products (owner_id, updated_at DESC, server_id DESC)
+        WHERE deleted_at IS NULL;
+      CREATE INDEX IF NOT EXISTS idx_products_owner_status_list
+        ON cached_products (owner_id, status, updated_at DESC, server_id DESC)
+        WHERE deleted_at IS NULL;
+
+      ALTER TABLE cached_accounting_documents
+        ADD COLUMN document_type TEXT;
+      ALTER TABLE cached_accounting_documents
+        ADD COLUMN document_status TEXT;
+      ALTER TABLE cached_accounting_documents
+        ADD COLUMN search_code TEXT;
+      ALTER TABLE cached_accounting_documents
+        ADD COLUMN search_counterparty_name TEXT;
+      ALTER TABLE cached_accounting_documents
+        ADD COLUMN search_description TEXT;
+
+      -- Ciphertext-only rows cannot be backfilled without their owner key. Re-sync
+      -- those documents instead of returning incomplete filtered pages.
+      DELETE FROM cached_accounting_documents;
+      DELETE FROM sync_state WHERE dataset LIKE 'accounting%';
+
+      CREATE INDEX IF NOT EXISTS idx_accounting_owner_list
+        ON cached_accounting_documents (owner_id, issued_at DESC, server_id DESC)
+        WHERE deleted_at IS NULL;
+      CREATE INDEX IF NOT EXISTS idx_accounting_owner_type_list
+        ON cached_accounting_documents (owner_id, document_type, issued_at DESC, server_id DESC)
+        WHERE deleted_at IS NULL;
+      CREATE INDEX IF NOT EXISTS idx_accounting_owner_status_list
+        ON cached_accounting_documents (owner_id, document_status, issued_at DESC, server_id DESC)
+        WHERE deleted_at IS NULL;
+      CREATE INDEX IF NOT EXISTS idx_accounting_owner_type_status_list
+        ON cached_accounting_documents (owner_id, document_type, document_status, issued_at DESC, server_id DESC)
+        WHERE deleted_at IS NULL;
+      CREATE INDEX IF NOT EXISTS idx_accounting_owner_deleted_issued
+        ON cached_accounting_documents (owner_id, deleted_at, issued_at DESC, server_id DESC);
+
+      CREATE INDEX IF NOT EXISTS idx_crm_contacts_owner_list
+        ON crm_contacts (owner_id, display_name ASC, local_id ASC)
+        WHERE deleted_at IS NULL;
+      CREATE INDEX IF NOT EXISTS idx_crm_tags_owner_list
+        ON crm_tags (owner_id, title ASC, local_id ASC);
+      CREATE INDEX IF NOT EXISTS idx_crm_notes_owner_list
+        ON crm_notes (owner_id, created_at DESC, local_id DESC)
+        WHERE deleted_at IS NULL;
+      CREATE INDEX IF NOT EXISTS idx_crm_notes_owner_contact_list
+        ON crm_notes (owner_id, contact_id, created_at DESC, local_id DESC)
+        WHERE deleted_at IS NULL;
+      CREATE INDEX IF NOT EXISTS idx_crm_tasks_owner_list
+        ON crm_tasks (owner_id, completed ASC, due_at IS NULL ASC, due_at ASC, title ASC, local_id ASC)
+        WHERE deleted_at IS NULL;
+      CREATE INDEX IF NOT EXISTS idx_crm_tasks_owner_contact_list
+        ON crm_tasks (owner_id, contact_id, completed ASC, due_at IS NULL ASC, due_at ASC, title ASC, local_id ASC)
+        WHERE deleted_at IS NULL;
+      CREATE INDEX IF NOT EXISTS idx_crm_interactions_owner_list
+        ON crm_interactions (owner_id, occurred_at DESC, local_id DESC)
+        WHERE deleted_at IS NULL;
+      CREATE INDEX IF NOT EXISTS idx_crm_interactions_owner_contact_list
+        ON crm_interactions (owner_id, contact_id, occurred_at DESC, local_id DESC)
+        WHERE deleted_at IS NULL;
+      CREATE INDEX IF NOT EXISTS idx_crm_related_owner_contact
+        ON crm_notes (owner_id, contact_id);
+      CREATE INDEX IF NOT EXISTS idx_crm_tasks_owner_contact
+        ON crm_tasks (owner_id, contact_id);
+      CREATE INDEX IF NOT EXISTS idx_crm_interactions_owner_contact
+        ON crm_interactions (owner_id, contact_id);
+    `,
+  },
 ]

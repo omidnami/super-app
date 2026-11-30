@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useId, type CSSProperties } from 'react'
 import { readableOnColor } from '@superapp/design-tokens'
 import { useTheme } from '@superapp/theme'
 import { formatMoney, formatPersianDate } from '../src/format'
@@ -124,6 +124,10 @@ export function TextField({
   accessibilityLabel,
 }: TextFieldProps) {
   const { tokens } = useTheme()
+  const id = useId()
+  const errorId = `${id}-error`
+  const hintId = `${id}-hint`
+  const describedBy = [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(' ')
   const type = secureTextEntry
     ? 'password'
     : keyboardType === 'email-address'
@@ -132,11 +136,18 @@ export function TextField({
         ? 'tel'
         : 'text'
   return (
-    <label className="ui-field">
-      {label ? <span className="ui-label">{label}</span> : null}
+    <div className="ui-field">
+      {label ? (
+        <label className="ui-label" htmlFor={id}>
+          {label}
+        </label>
+      ) : null}
       <input
+        id={id}
         aria-label={accessibilityLabel || label || placeholder}
         aria-invalid={Boolean(error)}
+        aria-describedby={describedBy || undefined}
+        aria-errormessage={error ? errorId : undefined}
         type={type}
         value={value}
         placeholder={placeholder}
@@ -149,16 +160,21 @@ export function TextField({
         }}
       />
       {error ? (
-        <span className="ui-helper" style={{ color: tokens.color.danger }}>
+        <span
+          id={errorId}
+          role="alert"
+          className="ui-helper"
+          style={{ color: tokens.color.danger }}
+        >
           {error}
         </span>
       ) : null}
-      {!error && hint ? (
-        <span className="ui-helper" style={{ color: tokens.color.textTertiary }}>
+      {hint ? (
+        <span id={hintId} className="ui-helper" style={{ color: tokens.color.textTertiary }}>
           {hint}
         </span>
       ) : null}
-    </label>
+    </div>
   )
 }
 
@@ -202,12 +218,21 @@ export function Select({
   error,
 }: SelectProps) {
   const { tokens } = useTheme()
+  const id = useId()
+  const errorId = `${id}-error`
   return (
-    <label className="ui-field">
-      {label ? <span className="ui-label">{label}</span> : null}
+    <div className="ui-field">
+      {label ? (
+        <label className="ui-label" htmlFor={id}>
+          {label}
+        </label>
+      ) : null}
       <select
+        id={id}
         aria-label={label || 'انتخاب'}
         aria-invalid={Boolean(error)}
+        aria-describedby={error ? errorId : undefined}
+        aria-errormessage={error ? errorId : undefined}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         style={{
@@ -225,11 +250,16 @@ export function Select({
         ))}
       </select>
       {error ? (
-        <span className="ui-helper" style={{ color: tokens.color.danger }}>
+        <span
+          id={errorId}
+          role="alert"
+          className="ui-helper"
+          style={{ color: tokens.color.danger }}
+        >
           {error}
         </span>
       ) : null}
-    </label>
+    </div>
   )
 }
 
@@ -356,7 +386,7 @@ export function ListItem({
     <button
       type="button"
       className="ui-list-item"
-      aria-label={accessibilityLabel || title}
+      aria-label={accessibilityLabel}
       onClick={onPress}
       style={{ borderBottomColor: tokens.color.border }}
     >
@@ -376,7 +406,7 @@ export function Avatar({ label, size = 'md' }: AvatarProps) {
   return (
     <span
       className="ui-avatar"
-      aria-label={label}
+      aria-hidden="true"
       style={{
         width: dimension,
         height: dimension,

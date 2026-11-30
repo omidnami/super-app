@@ -2,6 +2,13 @@ import { Text, View } from 'react-native'
 import { useTheme } from '@superapp/theme'
 import { useServiceSession } from '@superapp/ui'
 import { Badge, Button, Card, StatusPill } from '@superapp/ui/native'
+import { ServiceLogoutButton } from './ServiceLogoutButton'
+
+const demoCredentials = {
+  operator_id: 'op_42',
+  project_id: 'prj_12',
+  access_code: 'demo',
+}
 
 const serviceLabels = {
   messaging: 'پیام‌رسان',
@@ -18,8 +25,16 @@ const statusLabels = {
 
 export function AuthDemo() {
   const { tokens } = useTheme()
-  const { service, status, error, connect, disconnect, expire } = useServiceSession()
+  const { service, status, error, connect, expire } = useServiceSession()
   const label = serviceLabels[service]
+
+  const handleConnect = async () => {
+    try {
+      await connect(demoCredentials)
+    } catch {
+      // Connection failures are exposed through the provider error state.
+    }
+  }
 
   return (
     <Card>
@@ -56,14 +71,17 @@ export function AuthDemo() {
               variant="secondary"
               onPress={() => void expire()}
             />
-            <Button label="خروج از سرویس" variant="danger" onPress={() => void disconnect()} />
+            <ServiceLogoutButton />
           </View>
         ) : (
-          <Button
-            label={`اتصال به ${label}`}
-            loading={status === 'connecting'}
-            onPress={() => void connect()}
-          />
+          <>
+            <Button
+              label={`اتصال به ${label}`}
+              loading={status === 'connecting'}
+              onPress={() => void handleConnect()}
+            />
+            {error?.retryable ? <ServiceLogoutButton /> : null}
+          </>
         )}
       </View>
     </Card>

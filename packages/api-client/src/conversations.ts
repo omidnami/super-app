@@ -23,6 +23,14 @@ import {
   PlanetApiError,
   type ConversationMediaApi,
 } from './media'
+import {
+  fetchWithPlanetTransport,
+  normalizePlanetBaseUrl,
+  normalizeRequestTimeout,
+  throwIfAborted,
+  type PlanetRequestContext,
+  type PlanetTransportOptions,
+} from './transport'
 
 export { PlanetApiError } from './media'
 
@@ -43,10 +51,7 @@ const CONVERSATION_STATUSES: ConversationStatus[] = [
   'closed',
 ]
 
-export interface ConversationRequestContext {
-  accessToken?: string
-  signal?: AbortSignal
-}
+export type ConversationRequestContext = PlanetRequestContext
 
 export interface ConversationApi {
   media?: ConversationMediaApi
@@ -78,7 +83,7 @@ export interface ConversationApi {
   ): Promise<Conversation>
 }
 
-export interface PlanetConversationApiOptions {
+export interface PlanetConversationApiOptions extends PlanetTransportOptions {
   baseUrl: string
   getAccessToken?: () => string | null | undefined | Promise<string | null | undefined>
   fetch?: typeof fetch
@@ -296,14 +301,6 @@ function isAbortError(error: unknown) {
   )
 }
 
-function throwIfAborted(signal?: AbortSignal) {
-  if (!signal?.aborted) return
-  if (signal.reason !== undefined) throw signal.reason
-  const error = new Error('The operation was aborted.')
-  error.name = 'AbortError'
-  throw error
-}
-
 function isSupportLevel(value: unknown): value is SupportLevel {
   return typeof value === 'string' && value in SUPPORT_LEVEL_RANK
 }
@@ -338,6 +335,14 @@ function isNullableString(value: unknown): value is string | null {
   return value === null || typeof value === 'string'
 }
 
+function isDateTime(value: unknown): value is string {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value))
+}
+
+function isNullableDateTime(value: unknown): value is string | null {
+  return value === null || isDateTime(value)
+}
+
 function isConversation(value: unknown): value is Conversation {
   if (!isRecord(value) || !isRecord(value.customer)) return false
   const customer = value.customer
@@ -359,12 +364,12 @@ function isConversation(value: unknown): value is Conversation {
         typeof assignee.id === 'string' &&
         typeof assignee.name === 'string')) &&
     typeof value.last_message === 'string' &&
-    isNullableString(value.last_message_at) &&
+    isNullableDateTime(value.last_message_at) &&
     typeof value.unread_count === 'number' &&
     Number.isFinite(value.unread_count) &&
-    typeof value.created_at === 'string' &&
-    typeof value.updated_at === 'string' &&
-    isNullableString(value.deleted_at)
+    isDateTime(value.created_at) &&
+    isDateTime(value.updated_at) &&
+    isNullableDateTime(value.deleted_at)
   )
 }
 
@@ -393,10 +398,10 @@ function isCanonicalMessage(value: unknown): value is CanonicalMessage {
     typeof value.sender_id === 'string' &&
     typeof value.text === 'string' &&
     (attachment === null || (isRecord(attachment) && isMessageAttachment(attachment))) &&
-    typeof value.sent_at === 'string' &&
-    typeof value.created_at === 'string' &&
-    typeof value.updated_at === 'string' &&
-    isNullableString(value.deleted_at) &&
+    isDateTime(value.sent_at) &&
+    isDateTime(value.created_at) &&
+    isDateTime(value.updated_at) &&
+    isNullableDateTime(value.deleted_at) &&
     (value.delivery_status === 'pending' ||
       value.delivery_status === 'sent' ||
       value.delivery_status === 'failed' ||
@@ -418,11 +423,23 @@ function isMessageAttachment(value: Record<string, unknown>) {
     typeof value.file_size === 'number' &&
     Number.isFinite(value.file_size) &&
     value.file_size >= 0 &&
-    (value.duration === undefined ||
-      value.duration === null ||
+    (value.duration === null ||
       (typeof value.duration === 'number' && Number.isFinite(value.duration))) &&
-    (value.url === undefined || isNullableString(value.url)) &&
-    typeof value.created_at === 'string'
+    isNullableString(value.url) &&
+    isDateTime(value.created_at)
+  )
+}
+
+function isMessagePage(value: unknown): value is MessagePage {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.items) &&
+    value.items.every(isCanonicalMessage) &&
+    isNullableString(value.next_cursor) &&
+    typeof value.has_more === 'boolean' &&
+    isConversation(value.conversation) &&
+    (!value.has_more || (typeof value.next_cursor === 'string' && value.next_cursor.length > 0)) &&
+    (value.has_more || value.next_cursor === null)
   )
 }
 
@@ -460,10 +477,13 @@ function isSyncResult(value: unknown): value is SyncResult {
   )
 }
 
-export function createConfiguredConversationApi(baseUrl?: string): ConversationApi {
+export function createConfiguredConversationApi(
+  baseUrl?: string,
+  options: PlanetTransportOptions = {},
+): ConversationApi {
   const normalizedBaseUrl = baseUrl?.trim()
   return normalizedBaseUrl
-    ? createPlanetConversationApi({ baseUrl: normalizedBaseUrl })
+    ? createPlanetConversationApi({ baseUrl: normalizedBaseUrl, ...options })
     : createMockConversationApi()
 }
 
@@ -471,36 +491,54 @@ export function createPlanetConversationApi({
   baseUrl,
   getAccessToken,
   fetch: fetchImpl = globalThis.fetch,
+  requestTimeoutMs,
+  allowLocalHttp,
+  onAuthError,
 }: PlanetConversationApiOptions): ConversationApi {
-  const root = baseUrl.replace(/\/$/, '')
+  const root = normalizePlanetBaseUrl(baseUrl, { allowLocalHttp })
+  const timeoutMs = normalizeRequestTimeout(requestTimeoutMs)
 
   async function request<T>(
     path: string,
     query: object = {},
     context: ConversationRequestContext = {},
   ): Promise<T> {
+    throwIfAborted(context.signal)
     const url = new URL(`${root}${path}`)
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined && value !== '') url.searchParams.set(key, String(value))
     }
     const accessToken = context.accessToken || (await getAccessToken?.())
+    throwIfAborted(context.signal)
     const headers = new Headers({ Accept: 'application/json' })
     if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
 
-    const response = await fetchImpl(url, { method: 'GET', headers, signal: context.signal })
-    if (!response.ok) {
-      throw new PlanetApiError('دریافت داده از Planet ناموفق بود.', response.status)
-    }
-    let payload: unknown
-    try {
-      payload = await response.json()
-    } catch {
-      throw new PlanetApiError('پاسخ Planet معتبر نیست.', response.status)
-    }
-    if (!isRecord(payload) || payload.status !== true || !('data' in payload)) {
-      throw new PlanetApiError('پاسخ Planet معتبر نیست.', response.status)
-    }
-    return payload.data as T
+    return fetchWithPlanetTransport(
+      url,
+      { method: 'GET', headers },
+      {
+        fetchImpl,
+        context,
+        timeoutMs,
+        onAuthError,
+        errorMessage: 'دریافت داده از Planet ناموفق بود.',
+        consumeResponse: async (response, signal) => {
+          let payload: unknown
+          try {
+            payload = await response.json()
+          } catch (error) {
+            throwIfAborted(signal)
+            if (isAbortError(error)) throw error
+            throw new PlanetApiError('پاسخ Planet معتبر نیست.', response.status)
+          }
+          throwIfAborted(signal)
+          if (!isRecord(payload) || payload.status !== true || !('data' in payload)) {
+            throw new PlanetApiError('پاسخ Planet معتبر نیست.', response.status)
+          }
+          return payload.data as T
+        },
+      },
+    )
   }
 
   async function postConversation(
@@ -514,39 +552,46 @@ export function createPlanetConversationApi({
     throwIfAborted(context.signal)
     const headers = new Headers({ Accept: 'application/json', 'Content-Type': 'application/json' })
     if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
-    const response = await fetchImpl(
+    return fetchWithPlanetTransport(
       new URL(`${root}/api/v1/chat/conversations/${encodeURIComponent(id)}/${action}`),
+      { method: 'POST', headers, body: JSON.stringify(body) },
       {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(body),
-        signal: context.signal,
+        fetchImpl,
+        context,
+        timeoutMs,
+        onAuthError,
+        errorMessage: 'انجام عملیات روی گفتگو ناموفق بود.',
+        consumeResponse: async (response, signal) => {
+          let payload: unknown
+          try {
+            payload = await response.json()
+          } catch (error) {
+            throwIfAborted(signal)
+            if (isAbortError(error)) throw error
+            throw new PlanetApiError('پاسخ Planet معتبر نیست.', response.status)
+          }
+          throwIfAborted(signal)
+          if (!isRecord(payload) || payload.status !== true || !('data' in payload)) {
+            throw new PlanetApiError('پاسخ Planet معتبر نیست.', response.status)
+          }
+          if (!isConversation(payload.data) || payload.data.id !== id) {
+            throw new PlanetApiError('پاسخ عملیات گفتگو معتبر نیست.', response.status)
+          }
+          return payload.data
+        },
       },
     )
-    throwIfAborted(context.signal)
-    if (!response.ok) {
-      throw new PlanetApiError('انجام عملیات روی گفتگو ناموفق بود.', response.status)
-    }
-    let payload: unknown
-    try {
-      payload = await response.json()
-    } catch (error) {
-      throwIfAborted(context.signal)
-      if (isAbortError(error)) throw error
-      throw new PlanetApiError('پاسخ Planet معتبر نیست.', response.status)
-    }
-    throwIfAborted(context.signal)
-    if (!isRecord(payload) || payload.status !== true || !('data' in payload)) {
-      throw new PlanetApiError('پاسخ Planet معتبر نیست.', response.status)
-    }
-    if (!isConversation(payload.data) || payload.data.id !== id) {
-      throw new PlanetApiError('پاسخ عملیات گفتگو معتبر نیست.', response.status)
-    }
-    return payload.data
   }
 
   return {
-    media: createPlanetMediaApi({ baseUrl, getAccessToken, fetch: fetchImpl }),
+    media: createPlanetMediaApi({
+      baseUrl,
+      getAccessToken,
+      fetch: fetchImpl,
+      requestTimeoutMs: timeoutMs,
+      allowLocalHttp,
+      onAuthError,
+    }),
     async list(query = {}, context) {
       const page = await request<unknown>('/api/v1/chat/conversations', query, context)
       if (!isConversationPage(page)) {
@@ -554,19 +599,31 @@ export function createPlanetConversationApi({
       }
       return page
     },
-    get(id, context) {
-      return request<Conversation | null>(
+    async get(id, context) {
+      const conversation = await request<unknown>(
         `/api/v1/chat/conversations/${encodeURIComponent(id)}`,
         {},
         context,
       )
+      if (conversation !== null && !isConversation(conversation)) {
+        throw new PlanetApiError('پاسخ گفتگو معتبر نیست.', 200)
+      }
+      return conversation
     },
-    listMessages(conversationId, query = {}, context) {
-      return request<MessagePage>(
+    async listMessages(conversationId, query = {}, context) {
+      const page = await request<unknown>(
         `/api/v1/chat/conversations/${encodeURIComponent(conversationId)}/messages`,
         query,
         context,
       )
+      if (
+        !isMessagePage(page) ||
+        page.conversation.id !== conversationId ||
+        page.items.some((message) => message.conversation_id !== conversationId)
+      ) {
+        throw new PlanetApiError('پاسخ فهرست پیام‌ها معتبر نیست.', 200)
+      }
+      return page
     },
     async sync(query = {}, context) {
       const result = await request<unknown>('/api/v1/chat/sync', query, context)

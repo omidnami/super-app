@@ -174,7 +174,7 @@ export function AccountingDocumentCard({
 }) {
   const { tokens } = useTheme()
   return (
-    <Card onPress={onPress} accessibilityLabel={`جزئیات سند ${document.code}`}>
+    <Card onPress={onPress}>
       <div className="accounting-card">
         <div className="accounting-row">
           <strong style={{ color: tokens.color.textPrimary }}>{document.code}</strong>
@@ -218,11 +218,7 @@ export function TransactionList({
   return (
     <div className="accounting-transactions" aria-label="فهرست تراکنش‌های مالی">
       {documents.map((document) => (
-        <Card
-          key={document.id}
-          onPress={() => onPress(document)}
-          accessibilityLabel={`تراکنش ${document.code}`}
-        >
+        <Card key={document.id} onPress={() => onPress(document)}>
           <div className="accounting-row">
             <div className="accounting-transaction-copy">
               <strong style={{ color: tokens.color.textPrimary }}>

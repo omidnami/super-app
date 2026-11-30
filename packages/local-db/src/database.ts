@@ -48,10 +48,15 @@ function wrapDatabase(database: SQLite.SQLiteDatabase): LocalDatabase {
 export function createExpoDatabaseFactory(): DatabaseFactory {
   return {
     async open(name: string) {
-      const database = await SQLite.openDatabaseAsync(name, { enableChangeListener: true })
+      const database = await SQLite.openDatabaseAsync(name, { enableChangeListener: false })
       const localDatabase = wrapDatabase(database)
-      await runMigrations(localDatabase)
-      return localDatabase
+      try {
+        await runMigrations(localDatabase)
+        return localDatabase
+      } catch (error) {
+        await database.closeAsync().catch(() => undefined)
+        throw error
+      }
     },
   }
 }

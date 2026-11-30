@@ -7,11 +7,16 @@ import type {
 import documentFixtures from '../mocks/fixtures/accounting-documents.json'
 import dashboardFixture from '../mocks/fixtures/accounting-dashboard.json'
 import { PlanetApiError } from './media'
+import {
+  fetchWithPlanetTransport,
+  normalizePlanetBaseUrl,
+  normalizeRequestTimeout,
+  throwIfAborted,
+  type PlanetRequestContext,
+  type PlanetTransportOptions,
+} from './transport'
 
-export interface AccountingRequestContext {
-  accessToken?: string
-  signal?: AbortSignal
-}
+export type AccountingRequestContext = PlanetRequestContext
 
 export interface AccountingApi {
   dashboard(context?: AccountingRequestContext): Promise<AccountingDashboard>
@@ -22,7 +27,7 @@ export interface AccountingApi {
   getDocument(id: string, context?: AccountingRequestContext): Promise<AccountingDocument | null>
 }
 
-export interface PlanetAccountingApiOptions {
+export interface PlanetAccountingApiOptions extends PlanetTransportOptions {
   baseUrl: string
   getAccessToken?: () => string | null | undefined | Promise<string | null | undefined>
   fetch?: typeof fetch
@@ -32,14 +37,6 @@ const documents = documentFixtures as unknown as AccountingDocument[]
 const dashboard = dashboardFixture as AccountingDashboard
 const DOCUMENT_TYPES: AccountingDocument['type'][] = ['invoice', 'receipt', 'payment', 'journal']
 const DOCUMENT_STATUSES: AccountingDocument['status'][] = ['draft', 'confirmed', 'cancelled']
-
-function throwIfAborted(signal?: AbortSignal) {
-  if (!signal?.aborted) return
-  if (signal.reason !== undefined) throw signal.reason
-  const error = new Error('The operation was aborted.')
-  error.name = 'AbortError'
-  throw error
-}
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
@@ -259,8 +256,12 @@ export function createPlanetAccountingApi({
   baseUrl,
   getAccessToken,
   fetch: fetchImpl = globalThis.fetch,
+  requestTimeoutMs,
+  allowLocalHttp,
+  onAuthError,
 }: PlanetAccountingApiOptions): AccountingApi {
-  const root = baseUrl.replace(/\/$/, '')
+  const root = normalizePlanetBaseUrl(baseUrl, { allowLocalHttp })
+  const timeoutMs = normalizeRequestTimeout(requestTimeoutMs)
 
   async function request<T>(
     path: string,
@@ -277,25 +278,33 @@ export function createPlanetAccountingApi({
     throwIfAborted(context.signal)
     const headers = new Headers({ Accept: 'application/json' })
     if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
-    const response = await fetchImpl(url, { method: 'GET', headers, signal: context.signal })
-    throwIfAborted(context.signal)
-    if (!response.ok) {
-      throw new PlanetApiError('دریافت داده حسابداری ناموفق بود.', response.status)
-    }
-    let payload: unknown
-    try {
-      payload = await response.json()
-    } catch (error) {
-      throwIfAborted(context.signal)
-      if (isAbortError(error)) throw error
-      throw invalidPayload(response.status)
-    }
-    throwIfAborted(context.signal)
-    if (!isRecord(payload) || payload.status !== true || !('data' in payload)) {
-      throw invalidPayload(response.status)
-    }
-    if (!validate(payload.data)) throw invalidData(response.status)
-    return payload.data
+    return fetchWithPlanetTransport(
+      url,
+      { method: 'GET', headers },
+      {
+        fetchImpl,
+        context,
+        timeoutMs,
+        onAuthError,
+        errorMessage: 'دریافت داده حسابداری ناموفق بود.',
+        consumeResponse: async (response, signal) => {
+          let payload: unknown
+          try {
+            payload = await response.json()
+          } catch (error) {
+            throwIfAborted(signal)
+            if (isAbortError(error)) throw error
+            throw invalidPayload(response.status)
+          }
+          throwIfAborted(signal)
+          if (!isRecord(payload) || payload.status !== true || !('data' in payload)) {
+            throw invalidPayload(response.status)
+          }
+          if (!validate(payload.data)) throw invalidData(response.status)
+          return payload.data
+        },
+      },
+    )
   }
 
   return {
@@ -317,9 +326,12 @@ export function createPlanetAccountingApi({
   }
 }
 
-export function createConfiguredAccountingApi(baseUrl?: string): AccountingApi {
+export function createConfiguredAccountingApi(
+  baseUrl?: string,
+  options: PlanetTransportOptions = {},
+): AccountingApi {
   const normalizedBaseUrl = baseUrl?.trim()
   return normalizedBaseUrl
-    ? createPlanetAccountingApi({ baseUrl: normalizedBaseUrl })
+    ? createPlanetAccountingApi({ baseUrl: normalizedBaseUrl, ...options })
     : createMockAccountingApi()
 }

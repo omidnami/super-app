@@ -370,7 +370,7 @@ describe('Planet conversation API', () => {
       await api.list({ limit: 10 })
       expect(fetchMock).toHaveBeenCalledWith(
         expect.objectContaining({ pathname: '/api/v1/chat/conversations' }),
-        expect.any(Object),
+        expect.objectContaining({ cache: 'no-store' }),
       )
     } finally {
       vi.unstubAllGlobals()
@@ -420,6 +420,56 @@ describe('Planet conversation API', () => {
       limit: '30',
     })
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer session_token')
+    expect(init?.cache).toBe('no-store')
+  })
+
+  it('uses no-store for chat reads and actions while preserving bodies and signals', async () => {
+    const item = conversation('conv_1')
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const path = new URL(String(input)).pathname
+      const data = path.endsWith('/messages')
+        ? { items: [], next_cursor: null, has_more: false, conversation: item }
+        : path.endsWith('/sync')
+          ? {
+              changes: [],
+              next_cursor: 'chat_cursor_1',
+              server_time: '2026-11-25T10:00:00.000Z',
+              has_more: false,
+            }
+          : path === '/api/v1/chat/conversations'
+            ? page([item])
+            : item
+      return new Response(JSON.stringify({ status: true, data }), { status: 200 })
+    })
+    const api = createPlanetConversationApi({
+      baseUrl: 'https://planet.superapp.local',
+      fetch: fetchMock,
+    })
+    const controller = new AbortController()
+    const context = { accessToken: 'chat_token', signal: controller.signal }
+
+    await api.list({}, context)
+    await api.get(item.id, context)
+    await api.listMessages(item.id, {}, context)
+    await api.sync!({}, context)
+    await api.assign!(item.id, { operator_id: 'op_2' }, context)
+    await api.escalate!(item.id, { support_level: 'level_2', reason: 'needs review' }, context)
+    await api.updateStatus!(item.id, { status: 'assigned' }, context)
+
+    expect(fetchMock).toHaveBeenCalledTimes(7)
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init?.cache).toBe('no-store')
+      expect(init?.signal).toBeInstanceOf(AbortSignal)
+      expect(init?.signal).not.toBe(controller.signal)
+      expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer chat_token')
+    }
+    const actions = fetchMock.mock.calls.slice(4)
+    expect(actions.map(([, init]) => init?.method)).toEqual(['POST', 'POST', 'POST'])
+    expect(actions.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
+      { operator_id: 'op_2' },
+      { support_level: 'level_2', reason: 'needs review' },
+      { status: 'assigned' },
+    ])
   })
 
   it('rejects inconsistent pagination payloads before they reach the cache', async () => {

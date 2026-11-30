@@ -185,13 +185,15 @@ export function UploadProgress({
       : cancelled
         ? tokens.color.textSecondary
         : tokens.color.primary
-  const message = failed ? error || statusLabel : ''
+  const message = error || (failed ? statusLabel : '')
+  const busy = status === 'uploading' || status === 'pending'
 
   return (
     <div
       className="chat-upload-progress"
       role="group"
       aria-label="وضعیت ارسال فایل"
+      aria-busy={busy}
       style={{ color: tokens.color.textPrimary }}
     >
       <div className="chat-upload-progress-header">
@@ -207,7 +209,7 @@ export function UploadProgress({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(percentage)}
-        aria-valuetext={`${statusLabel}، ${Math.round(percentage).toLocaleString('fa-IR')} درصد`}
+        aria-valuetext={statusLabel}
         style={{ background: tokens.color.surfaceMuted }}
       >
         <span
@@ -257,14 +259,14 @@ async function contentToBlob(content: unknown, signal?: AbortSignal): Promise<Bl
       (value): value is string => typeof value === 'string' && value.length > 0,
     )
     if (downloadUrl) {
-      const response = await fetch(downloadUrl, { signal })
+      const response = await fetch(downloadUrl, { signal, cache: 'no-store' })
       if (!response.ok) throw new Error('دریافت محتوای فایل ناموفق بود.')
       return response.blob()
     }
   }
 
   if (typeof payload === 'string' && payload.length > 0) {
-    const response = await fetch(payload, { signal })
+    const response = await fetch(payload, { signal, cache: 'no-store' })
     if (!response.ok) throw new Error('دریافت محتوای فایل ناموفق بود.')
     return response.blob()
   }
@@ -410,6 +412,7 @@ export function FileBubble({
     <article
       className="chat-file-bubble"
       aria-label={`${attachmentTypeLabels[attachment.type]}: ${attachment.file_name}`}
+      aria-busy={phase === 'loading'}
       style={{
         background: tokens.color.surface,
         color: tokens.color.textPrimary,
@@ -432,8 +435,10 @@ export function FileBubble({
       </div>
 
       {!ready ? (
-        <div className="chat-file-bubble-status" role="status" aria-live="polite">
+        <div className="chat-file-bubble-status">
           <span
+            role={phase === 'error' ? 'alert' : 'status'}
+            aria-live={phase === 'error' ? 'assertive' : 'polite'}
             style={{
               color: phase === 'error' ? tokens.color.danger : tokens.color.textSecondary,
             }}
@@ -453,7 +458,12 @@ export function FileBubble({
 
       {ready && source ? (
         <>
-          <span className="chat-file-bubble-meta" style={{ color: tokens.color.textTertiary }}>
+          <span
+            className="chat-file-bubble-meta"
+            role="status"
+            aria-live="polite"
+            style={{ color: tokens.color.textTertiary }}
+          >
             {statusText}
           </span>
           {attachment.type === 'photo' ? (
@@ -727,6 +737,7 @@ export function VoiceRecorder({ disabled = false, onRecorded, onError }: VoiceRe
       className="chat-voice-recorder"
       role="group"
       aria-label="ضبط پیام صوتی"
+      aria-busy={status === 'requesting' || status === 'recording' || status === 'stopping'}
       style={{ color: tokens.color.textPrimary }}
     >
       <span className="chat-voice-recorder-status" role="status" aria-live="polite">
@@ -740,7 +751,7 @@ export function VoiceRecorder({ disabled = false, onRecorded, onError }: VoiceRe
         {statusLabel}
       </span>
       <span className="chat-voice-recorder-duration" aria-label="مدت ضبط">
-        {formatDuration(duration)}
+        <bdi dir="ltr">{formatDuration(duration)}</bdi>
       </span>
       <Button
         label={status === 'idle' ? 'شروع ضبط' : status === 'requesting' ? 'آماده‌سازی' : 'ضبط'}
@@ -840,6 +851,7 @@ export function VoicePlayer({
       className="chat-voice-player"
       role="group"
       aria-label={`پخش ${attachment.file_name}`}
+      aria-busy={!source && isOnline && !disabled}
       style={{ color: tokens.color.textPrimary }}
     >
       <audio
@@ -889,10 +901,18 @@ export function VoicePlayer({
               playbackError || needsInternet ? tokens.color.danger : tokens.color.textSecondary,
           }}
         >
-          <span role="status" aria-live="polite" aria-atomic="true">
+          <span
+            role={playbackError ? 'alert' : 'status'}
+            aria-live={playbackError ? 'assertive' : 'polite'}
+            aria-atomic="true"
+          >
             {statusText}
           </span>
-          {duration ? <span aria-label="مدت فایل صوتی">{` • ${duration}`}</span> : null}
+          {duration ? (
+            <span className="chat-voice-player-duration" aria-label="مدت فایل صوتی">
+              <bdi dir="ltr">{` • ${duration}`}</bdi>
+            </span>
+          ) : null}
         </span>
       </div>
     </div>

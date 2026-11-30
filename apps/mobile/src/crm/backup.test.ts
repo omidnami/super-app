@@ -4,6 +4,8 @@ import { pickCrmBackup, shareCrmBackup } from './backup'
 const mockWriteAsStringAsync = jest.fn<(...args: unknown[]) => Promise<void>>()
 const mockReadAsStringAsync = jest.fn<(...args: unknown[]) => Promise<string>>()
 const mockDeleteAsync = jest.fn<(...args: unknown[]) => Promise<void>>()
+const mockGetInfoAsync =
+  jest.fn<(...args: unknown[]) => Promise<{ exists: boolean; size: number }>>()
 const mockIsAvailableAsync = jest.fn<(...args: unknown[]) => Promise<boolean>>()
 const mockShareAsync = jest.fn<(...args: unknown[]) => Promise<void>>()
 const mockGetDocumentAsync = jest.fn<(...args: unknown[]) => Promise<unknown>>()
@@ -14,6 +16,7 @@ jest.mock('expo-file-system/legacy', () => ({
   writeAsStringAsync: (...args: unknown[]) => mockWriteAsStringAsync(...args),
   readAsStringAsync: (...args: unknown[]) => mockReadAsStringAsync(...args),
   deleteAsync: (...args: unknown[]) => mockDeleteAsync(...args),
+  getInfoAsync: (...args: unknown[]) => mockGetInfoAsync(...args),
 }))
 
 jest.mock('expo-sharing', () => ({
@@ -31,6 +34,7 @@ describe('local CRM backup files', () => {
     mockWriteAsStringAsync.mockResolvedValue(undefined)
     mockReadAsStringAsync.mockResolvedValue('{"format":"encrypted"}')
     mockDeleteAsync.mockResolvedValue(undefined)
+    mockGetInfoAsync.mockResolvedValue({ exists: true, size: 1024 })
     mockIsAvailableAsync.mockResolvedValue(true)
     mockShareAsync.mockResolvedValue(undefined)
     mockGetDocumentAsync.mockResolvedValue({
@@ -81,6 +85,21 @@ describe('local CRM backup files', () => {
     expect(mockReadAsStringAsync).toHaveBeenCalledWith('file:///cache/backup.json', {
       encoding: 'utf8',
     })
+    expect(mockDeleteAsync).toHaveBeenCalledWith('file:///cache/backup.json', { idempotent: true })
+  })
+
+  it('preflights unknown file sizes before reading and removes the picked copy', async () => {
+    mockGetDocumentAsync.mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: 'file:///cache/unknown.json', name: 'unknown.json', size: null }],
+    })
+    await expect(pickCrmBackup()).resolves.toBe('{"format":"encrypted"}')
+    expect(mockGetInfoAsync).toHaveBeenCalledWith('file:///cache/unknown.json')
+    expect(mockDeleteAsync).toHaveBeenCalledWith('file:///cache/unknown.json', { idempotent: true })
+
+    mockGetInfoAsync.mockResolvedValueOnce({ exists: true, size: 10 * 1024 * 1024 + 1 })
+    await expect(pickCrmBackup()).rejects.toThrow('بیش از حد مجاز')
+    expect(mockReadAsStringAsync).toHaveBeenCalledTimes(1)
   })
 
   it('rejects oversized, missing, and empty backup files', async () => {

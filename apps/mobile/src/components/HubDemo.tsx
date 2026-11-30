@@ -48,7 +48,6 @@ function HubDemo() {
     bufferedCount,
     retry,
     disconnect,
-    sendMessage,
     subscribe,
   } = useHubConnection()
   const [lastMessage, setLastMessage] = useState('')
@@ -57,18 +56,6 @@ function HubDemo() {
     () => subscribe((message) => setLastMessage(message.text || 'پیوست دریافت شد')),
     [subscribe],
   )
-
-  const sendTestMessage = async () => {
-    await sendMessage({
-      user_id: '501',
-      sender: 'operator',
-      text: 'پیام آزمایشی از اپ',
-      file: null,
-      robot_id: '987654',
-      timestamp: Date.now(),
-      source: 'bale',
-    })
-  }
 
   return (
     <Card>
@@ -111,11 +98,6 @@ function HubDemo() {
           </Text>
         ) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.sm }}>
-          <Button
-            label="ارسال پیام آزمایشی"
-            disabled={state !== 'connected'}
-            onPress={() => void sendTestMessage()}
-          />
           {state === 'connected' ? (
             <Button label="قطع اتصال" variant="secondary" onPress={disconnect} />
           ) : (

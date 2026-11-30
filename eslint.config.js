@@ -30,6 +30,12 @@ export default tseslint.config(
     },
   },
   {
+    files: ['apps/pwa/public/sw.js'],
+    languageOptions: {
+      globals: globals.serviceworker,
+    },
+  },
+  {
     files: ['apps/**/*.{ts,tsx}', 'packages/**/*.{ts,tsx}'],
     languageOptions: {
       globals: {

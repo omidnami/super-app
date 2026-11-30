@@ -115,9 +115,15 @@ function formatDuration(seconds: number): string {
   const hours = Math.floor(totalSeconds / 3600)
   const minutes = Math.floor((totalSeconds % 3600) / 60)
   const remainingSeconds = totalSeconds % 60
-  const minuteText = hours > 0 ? String(minutes).padStart(2, '0') : String(minutes)
-  const secondText = String(remainingSeconds).padStart(2, '0')
-  return hours > 0 ? `${hours}:${minuteText}:${secondText}` : `${minuteText}:${secondText}`
+  const number = new Intl.NumberFormat('fa-IR', {
+    minimumIntegerDigits: 2,
+    useGrouping: false,
+  })
+  const minuteText = number.format(minutes)
+  const secondText = number.format(remainingSeconds)
+  return hours > 0
+    ? `${number.format(hours)}:${minuteText}:${secondText}`
+    : `${minuteText}:${secondText}`
 }
 
 function formatBytes(bytes: number): string {
@@ -364,9 +370,17 @@ export function UploadProgress({
           : tokens.color.primary
 
   return (
-    <View style={{ gap: tokens.spacing.sm }} accessibilityLiveRegion="polite">
+    <View
+      accessibilityRole="group"
+      accessibilityLabel="وضعیت ارسال فایل"
+      accessibilityState={{ busy: status === 'uploading' }}
+      style={{ gap: tokens.spacing.sm }}
+    >
       <View style={styles.progressHeader}>
-        <Text style={{ ...tokens.typography.caption, color: tokens.color.textSecondary }}>
+        <Text
+          accessibilityLiveRegion="polite"
+          style={{ ...tokens.typography.caption, color: tokens.color.textSecondary }}
+        >
           {statusLabel[status]}
         </Text>
         <Text style={{ ...tokens.typography.caption, color: tokens.color.textSecondary }}>
@@ -401,8 +415,14 @@ export function UploadProgress({
           ]}
         />
       </View>
-      {status === 'error' && error ? (
-        <Text style={{ ...tokens.typography.caption, color: tokens.color.danger }}>{error}</Text>
+      {error ? (
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={{ ...tokens.typography.caption, color: tokens.color.danger }}
+        >
+          {error}
+        </Text>
       ) : null}
       {status === 'uploading' && onCancel ? (
         <Button
@@ -608,6 +628,11 @@ export function FileBubble({
 
   return (
     <View
+      accessibilityRole="group"
+      accessibilityLabel={`${attachmentTypeLabels[attachment.type]}: ${attachment.file_name}`}
+      accessibilityState={{
+        busy: downloadState.phase === 'checking' || downloadState.phase === 'downloading',
+      }}
       style={[
         styles.fileBubble,
         {
@@ -636,22 +661,21 @@ export function FileBubble({
           </Text>
         </View>
         <View style={styles.fileContent}>
-          <Text
-            numberOfLines={2}
-            style={{ ...tokens.typography.body, color: tokens.color.textPrimary }}
-          >
+          <Text style={{ ...tokens.typography.body, color: tokens.color.textPrimary }}>
             {attachment.file_name}
           </Text>
           <Text style={{ ...tokens.typography.caption, color: tokens.color.textTertiary }}>
             {formatBytes(attachment.file_size)}
-            {attachment.duration ? ` · ${formatDuration(attachment.duration)}` : ''}
+            {attachment.duration ? (
+              <Text style={styles.ltrText}>{` · ${formatDuration(attachment.duration)}`}</Text>
+            ) : null}
           </Text>
         </View>
       </View>
 
       <Text
+        accessibilityRole={downloadState.phase === 'error' ? 'alert' : 'status'}
         accessibilityLiveRegion="polite"
-        accessibilityLabel={`وضعیت فایل: ${statusLabel}`}
         style={{
           ...tokens.typography.caption,
           color:
@@ -825,8 +849,13 @@ export function VoiceRecorder({ disabled, onRecorded, onError }: VoiceRecorderPr
   const durationSeconds = recorderState.durationMillis / 1000
 
   return (
-    <View style={{ gap: tokens.spacing.sm }}>
-      <View style={styles.recorderStatus} accessibilityLiveRegion="polite">
+    <View
+      accessibilityRole="group"
+      accessibilityLabel="ضبط پیام صوتی"
+      accessibilityState={{ busy: busy || active }}
+      style={{ gap: tokens.spacing.sm }}
+    >
+      <View style={styles.recorderStatus}>
         <View
           accessibilityElementsHidden
           importantForAccessibility="no"
@@ -835,12 +864,15 @@ export function VoiceRecorder({ disabled, onRecorded, onError }: VoiceRecorderPr
             { backgroundColor: active ? tokens.color.danger : tokens.color.borderStrong },
           ]}
         />
-        <Text style={{ ...tokens.typography.body, color: tokens.color.textPrimary }}>
+        <Text
+          accessibilityLiveRegion="polite"
+          style={{ ...tokens.typography.body, color: tokens.color.textPrimary }}
+        >
           {active ? 'در حال ضبط…' : 'آماده ضبط'}
         </Text>
         <Text
           accessibilityLabel={`مدت ضبط: ${formatDuration(durationSeconds)}`}
-          style={{ ...tokens.typography.caption, color: tokens.color.textSecondary }}
+          style={[tokens.typography.caption, styles.ltrText, { color: tokens.color.textSecondary }]}
         >
           {formatDuration(durationSeconds)}
         </Text>
@@ -869,15 +901,17 @@ export function VoicePlayer({ attachment, source, isOnline = true, disabled }: V
       : (attachment.duration ?? 0)
   const currentTime = status.didJustFinish ? duration : Math.min(status.currentTime, duration || 0)
   const percent = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0
-  const message = status.error
+  const statusMessage = status.error
     ? status.error
-    : !hasSource
-      ? isOnline
-        ? 'برای پخش، فایل را دانلود کنید.'
-        : 'نیاز به اینترنت'
-      : !isOnline
-        ? 'آماده پخش آفلاین'
-        : null
+    : status.playing
+      ? 'در حال پخش'
+      : !hasSource
+        ? isOnline
+          ? 'برای پخش، فایل را دانلود کنید.'
+          : 'نیاز به اینترنت'
+        : isOnline
+          ? 'آماده پخش'
+          : 'آماده پخش آفلاین'
 
   useEffect(() => {
     if (disabled && status.playing) player.pause()
@@ -894,7 +928,12 @@ export function VoicePlayer({ attachment, source, isOnline = true, disabled }: V
   }
 
   return (
-    <View style={[styles.voicePlayer, { borderTopColor: tokens.color.border }]}>
+    <View
+      accessibilityRole="group"
+      accessibilityLabel={`پخش ${attachment.file_name}`}
+      accessibilityState={{ busy: !hasSource && isOnline }}
+      style={[styles.voicePlayer, { borderTopColor: tokens.color.border }]}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={status.playing ? 'توقف پیام صوتی' : 'پخش پیام صوتی'}
@@ -919,10 +958,7 @@ export function VoicePlayer({ attachment, source, isOnline = true, disabled }: V
         </Text>
       </Pressable>
       <View style={styles.voiceContent}>
-        <Text
-          numberOfLines={1}
-          style={{ ...tokens.typography.caption, color: tokens.color.textPrimary }}
-        >
+        <Text style={{ ...tokens.typography.caption, color: tokens.color.textPrimary }}>
           {attachment.file_name || 'پیام صوتی'}
         </Text>
         <View
@@ -954,19 +990,24 @@ export function VoicePlayer({ attachment, source, isOnline = true, disabled }: V
           />
         </View>
         <View style={styles.voiceMeta}>
-          <Text style={{ ...tokens.typography.caption, color: tokens.color.textSecondary }}>
+          <Text
+            style={[
+              tokens.typography.caption,
+              styles.ltrText,
+              { color: tokens.color.textSecondary },
+            ]}
+          >
             {formatDuration(currentTime)} / {formatDuration(duration)}
           </Text>
-          {message ? (
-            <Text
-              style={{
-                ...tokens.typography.caption,
-                color: status.error ? tokens.color.danger : tokens.color.textSecondary,
-              }}
-            >
-              {message}
-            </Text>
-          ) : null}
+          <Text
+            accessibilityLiveRegion="polite"
+            style={{
+              ...tokens.typography.caption,
+              color: status.error ? tokens.color.danger : tokens.color.textSecondary,
+            }}
+          >
+            {statusMessage}
+          </Text>
         </View>
       </View>
     </View>
@@ -976,6 +1017,7 @@ export function VoicePlayer({ attachment, source, isOnline = true, disabled }: V
 const styles = StyleSheet.create({
   progressHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
@@ -987,7 +1029,7 @@ const styles = StyleSheet.create({
   fileType: { paddingHorizontal: 10, paddingVertical: 6 },
   fileContent: { flex: 1, gap: 2 },
   fileActions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  recorderStatus: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  recorderStatus: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   recordingDot: { width: 8, height: 8, borderRadius: 4 },
   voicePlayer: {
     flexDirection: 'row',
@@ -1002,8 +1044,10 @@ const styles = StyleSheet.create({
   voiceProgressFill: { height: '100%' },
   voiceMeta: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
+  ltrText: { direction: 'ltr', writingDirection: 'ltr' },
 })

@@ -84,7 +84,9 @@ export function MobileNavigation({
             >
               {item.label.slice(0, 1)}
             </span>
-            <span style={{ color: selected ? color : tokens.color.textTertiary }}>
+            <span
+              style={{ color: selected ? tokens.color.textPrimary : tokens.color.textTertiary }}
+            >
               {item.label}
             </span>
           </button>
@@ -102,7 +104,7 @@ export function DesktopSidebar({
 }: DesktopSidebarProps) {
   const { tokens } = useTheme()
   return (
-    <aside
+    <nav
       className="ui-sidebar"
       aria-label="ناوبری جانبی"
       style={{ background: tokens.color.surface, borderLeftColor: tokens.color.border }}
@@ -136,7 +138,7 @@ export function DesktopSidebar({
           </button>
         )
       })}
-    </aside>
+    </nav>
   )
 }
 

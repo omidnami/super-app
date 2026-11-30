@@ -22,6 +22,7 @@ export interface AuthError {
   code: 'UNAUTHENTICATED' | 'FORBIDDEN' | 'NETWORK_ERROR' | 'UNKNOWN'
   message: string
   status?: number
+  retryable?: boolean
 }
 
 export interface AuthAdapter {
@@ -39,7 +40,7 @@ export interface ServiceSessionContextValue {
   error: AuthError | null
   isConnected: boolean
   isHydrated: boolean
-  connect: (credentials?: Record<string, string>) => Promise<void>
+  connect: (credentials: Record<string, string>) => Promise<void>
   disconnect: () => Promise<void>
   refresh: () => Promise<void>
   expire: () => Promise<void>

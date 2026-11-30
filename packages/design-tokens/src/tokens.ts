@@ -103,9 +103,9 @@ const semanticColors: Record<
     surfaceMuted: '#EEF1F5',
     textPrimary: '#172033',
     textSecondary: '#526079',
-    textTertiary: '#8490A3',
-    border: '#DDE3EA',
-    borderStrong: '#B9C3D0',
+    textTertiary: '#626C7E',
+    border: '#7A8494',
+    borderStrong: '#626C7E',
     success: '#15803D',
     warning: '#B45309',
     danger: '#B91C1C',
@@ -129,8 +129,8 @@ const semanticColors: Record<
     textPrimary: '#F8FAFC',
     textSecondary: '#CBD5E1',
     textTertiary: '#94A3B8',
-    border: '#293548',
-    borderStrong: '#46566C',
+    border: '#64748B',
+    borderStrong: '#8291A7',
     success: '#4ADE80',
     warning: '#FBBF24',
     danger: '#F87171',
@@ -162,12 +162,17 @@ export function createThemeTokens(
   accentColor = DEFAULT_ACCENT_COLOR,
 ): ThemeTokens {
   const normalizedAccent = normalizeHexColor(accentColor) || DEFAULT_ACCENT_COLOR
-  const primary =
-    mode === 'light'
-      ? ensureContrast(normalizedAccent, '#FFFFFF', 4.5, 'darken')
-      : ensureContrast(normalizedAccent, '#0B1120', 4.5, 'lighten')
-  const hoverTarget = mode === 'light' ? '#000000' : '#FFFFFF'
   const semantic = semanticColors[mode]
+  // The accent is also used as text, so it must contrast with the least
+  // contrasting surface in addition to the text drawn on top of the accent.
+  const primarySurface = mode === 'light' ? semantic.surfaceMuted : semantic.surfaceElevated
+  const primary = ensureContrast(
+    normalizedAccent,
+    primarySurface,
+    4.5,
+    mode === 'light' ? 'darken' : 'lighten',
+  )
+  const hoverTarget = mode === 'light' ? '#000000' : '#FFFFFF'
   const superappNav = createReadableNavigationColor(semantic.nav.superapp)
   const messengerNav = createReadableNavigationColor(semantic.nav.messenger)
   const accountNav = createReadableNavigationColor(semantic.nav.account)

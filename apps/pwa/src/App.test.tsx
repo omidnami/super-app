@@ -1,10 +1,12 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import App from './App'
+import { clearPwaAuthStorageForTests } from './auth/storage'
 
 describe('App shell', () => {
   beforeEach(() => {
     window.localStorage.clear()
+    clearPwaAuthStorageForTests()
   })
 
   it('renders the inbox, filters conversations and opens the conversation route', async () => {
@@ -14,13 +16,11 @@ describe('App shell', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'اتصال به پیام‌رسان' }))
 
     expect(
-      await screen.findByRole('button', { name: 'باز کردن گفتگو علی محمدی' }, { timeout: 5000 }),
+      await screen.findByRole('button', { name: /علی محمدی/ }, { timeout: 5000 }),
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'فیلتر خوانده‌نشده' }))
     await waitFor(() =>
-      expect(
-        screen.queryByRole('button', { name: 'باز کردن گفتگو مریم احمدی' }),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByRole('button', { name: /مریم احمدی/ })).not.toBeInTheDocument(),
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'فیلتر همه' }))
@@ -31,7 +31,7 @@ describe('App shell', () => {
     ).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('جستجو'), { target: { value: '' } })
-    fireEvent.click(await screen.findByRole('button', { name: 'باز کردن گفتگو علی محمدی' }))
+    fireEvent.click(await screen.findByRole('button', { name: /علی محمدی/ }))
     expect(await screen.findByRole('region', { name: 'صفحه گفتگو' })).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('متن پیام'), {
       target: { value: 'پاسخ آزمایشی اپراتور' },
@@ -45,7 +45,7 @@ describe('App shell', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'بازگشت' }))
     expect(
-      await screen.findByRole('button', { name: 'باز کردن گفتگو علی محمدی' }, { timeout: 5000 }),
+      await screen.findByRole('button', { name: /علی محمدی/ }, { timeout: 5000 }),
     ).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('tab', { name: 'اتصال Real-Time' }))
@@ -56,9 +56,7 @@ describe('App shell', () => {
     render(<App />)
     fireEvent.click(screen.getAllByLabelText('پیام‌رسان')[0]!)
     fireEvent.click(await screen.findByRole('button', { name: 'اتصال به پیام‌رسان' }))
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'باز کردن گفتگو علی محمدی' }, { timeout: 5000 }),
-    )
+    fireEvent.click(await screen.findByRole('button', { name: /علی محمدی/ }, { timeout: 5000 }))
 
     fireEvent.click(screen.getByRole('button', { name: 'تغییر وضعیت' }))
     let dialog = await screen.findByRole('dialog', { name: 'تغییر وضعیت گفتگو' })
@@ -92,26 +90,26 @@ describe('App shell', () => {
     fireEvent.change(screen.getByLabelText('جستجو'), { target: { value: 'TK-1007' } })
     await waitFor(() => {
       expect(screen.getByLabelText('جستجو')).toHaveValue('TK-1007')
-      expect(screen.queryByRole('button', { name: 'جزئیات سفارش TK-1008' })).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'جزئیات سفارش TK-1007' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /TK-1008/ })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /TK-1007/ })).toBeInTheDocument()
     })
     fireEvent.change(screen.getByLabelText('جستجو'), { target: { value: '' } })
-    expect(await screen.findByRole('button', { name: 'جزئیات سفارش TK-1008' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /TK-1008/ })).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('وضعیت سفارش'), { target: { value: 'processing' } })
     await waitFor(() => {
       expect(screen.getByLabelText('وضعیت سفارش')).toHaveValue('processing')
-      expect(screen.queryByRole('button', { name: 'جزئیات سفارش TK-1007' })).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'جزئیات سفارش TK-1008' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /TK-1007/ })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /TK-1008/ })).toBeInTheDocument()
     })
     fireEvent.change(screen.getByLabelText('وضعیت سفارش'), { target: { value: '' } })
-    expect(await screen.findByRole('button', { name: 'جزئیات سفارش TK-1007' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'جزئیات سفارش TK-1008' }))
+    expect(await screen.findByRole('button', { name: /TK-1007/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /TK-1008/ }))
     expect(await screen.findByRole('button', { name: 'بازگشت به فروشگاه' })).toBeInTheDocument()
     expect(screen.getByText(/هدفون بی‌سیم سونی/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'بازگشت به فروشگاه' }))
 
     fireEvent.click(screen.getByRole('tab', { name: 'محصولات' }))
-    fireEvent.click(await screen.findByRole('button', { name: /جزئیات محصول هدفون بی‌سیم/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /هدفون بی‌سیم/ }))
     expect(await screen.findByText(/XM5-BLK/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'ویرایش محصول' })).not.toBeInTheDocument()
   }, 20000)
@@ -128,11 +126,9 @@ describe('App shell', () => {
     fireEvent.change(screen.getByLabelText('از تاریخ'), { target: { value: '2026-11-24' } })
     fireEvent.change(screen.getByLabelText('تا تاریخ'), { target: { value: '2026-11-24' } })
     await waitFor(() =>
-      expect(
-        screen.queryByRole('button', { name: 'جزئیات سند PAY-2026-0311' }),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByRole('button', { name: /PAY-2026-0311/ })).not.toBeInTheDocument(),
     )
-    fireEvent.click(await screen.findByRole('button', { name: 'جزئیات سند INV-2026-1108' }))
+    fireEvent.click(await screen.findByRole('button', { name: /INV-2026-1108/ }))
     expect(await screen.findByRole('button', { name: 'بازگشت به حسابداری' })).toBeInTheDocument()
     expect(screen.getByText('فاکتور فروش سفارش TK-1008')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'ویرایش سند' })).not.toBeInTheDocument()
@@ -143,7 +139,7 @@ describe('App shell', () => {
       await screen.findByRole('table', { name: 'گزارش تجمیعی اسناد مالی' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('rowheader', { name: 'فاکتور فروش' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'تراکنش INV-2026-1108' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /INV-2026-1108/ })).toBeInTheDocument()
   }, 20000)
 
   it('renders UI Kit and switches between independent mini apps', async () => {
@@ -160,5 +156,53 @@ describe('App shell', () => {
 
     fireEvent.click(screen.getAllByLabelText('سوپرآپ')[0]!)
     expect(await screen.findByRole('heading', { name: 'UI Kit' })).toBeInTheDocument()
+  })
+
+  it('keeps service auth in memory and explains the static-only offline shell', async () => {
+    const originalOnLine = Object.getOwnPropertyDescriptor(window.navigator, 'onLine')
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true })
+    try {
+      render(<App />)
+      fireEvent.click(screen.getAllByLabelText('پیام‌رسان')[0]!)
+      fireEvent.click(await screen.findByRole('button', { name: 'اتصال به پیام‌رسان' }))
+      expect(
+        await screen.findByRole('button', { name: /علی محمدی/ }, { timeout: 5000 }),
+      ).toBeInTheDocument()
+      expect(
+        Object.keys(window.localStorage).filter((key) => key.startsWith('superapp.auth.')),
+      ).toEqual([])
+      expect(screen.queryByText(/حالت آفلاین/)).not.toBeInTheDocument()
+
+      act(() => {
+        Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false })
+        window.dispatchEvent(new Event('offline'))
+      })
+      expect(await screen.findByText(/فقط پوستهٔ برنامه در دسترس است/)).toBeInTheDocument()
+
+      act(() => {
+        Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true })
+        window.dispatchEvent(new Event('online'))
+      })
+      expect(screen.queryByText(/حالت آفلاین/)).not.toBeInTheDocument()
+    } finally {
+      if (originalOnLine) Object.defineProperty(window.navigator, 'onLine', originalOnLine)
+    }
+  })
+
+  it('exposes the same three destinations in desktop and mobile navigation', async () => {
+    render(<App />)
+    const sidebar = within(screen.getByLabelText('ناوبری جانبی'))
+    const mobile = within(screen.getByLabelText('ناوبری اصلی'))
+    for (const label of ['سوپرآپ', 'پیام‌رسان', 'مدیریت حساب']) {
+      expect(sidebar.getByRole('button', { name: label })).toHaveAttribute('aria-pressed')
+      expect(mobile.getByRole('button', { name: label })).toHaveAttribute('aria-pressed')
+    }
+
+    fireEvent.click(sidebar.getByRole('button', { name: 'مدیریت حساب' }))
+    expect(await screen.findByText('محیط مستقل مدیریت حساب')).toBeInTheDocument()
+    expect(sidebar.getByRole('button', { name: 'مدیریت حساب' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
   })
 })

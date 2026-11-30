@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useEffect, useState } from 'react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceSession } from '@superapp/auth'
 import type { ConnectionTicket, HubMessage } from '@superapp/chat-contracts'
 import {
@@ -66,6 +66,29 @@ function Probe() {
 }
 
 describe('Hub connection', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('keeps connection tickets in memory without browser persistence', async () => {
+    const localStorageSet = vi.spyOn(window.localStorage, 'setItem')
+    const sessionStorageSet = vi.spyOn(window.sessionStorage, 'setItem')
+    const hub = createMockHubTransport()
+    render(
+      <HubConnectionProvider
+        session={session}
+        ticketAdapter={createMockTicketAdapter()}
+        transport={hub.transport}
+      >
+        <Probe />
+      </HubConnectionProvider>,
+    )
+
+    await waitFor(() => expect(screen.getByTestId('state')).toHaveTextContent('connected'))
+    expect(localStorageSet).not.toHaveBeenCalled()
+    expect(sessionStorageSet).not.toHaveBeenCalled()
+  })
+
   it('connects with a mock ticket and exchanges live messages', async () => {
     const hub = createMockHubTransport()
     render(

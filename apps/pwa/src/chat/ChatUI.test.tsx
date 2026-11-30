@@ -44,7 +44,44 @@ describe('MessageComposer', () => {
       </AppThemeProvider>,
     )
     expect(screen.getByRole('button', { name: 'ارسال' })).toBeDisabled()
+    const error = screen.getByRole('alert')
+    const input = screen.getByLabelText('متن پیام')
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input).toHaveAttribute('aria-describedby', error.id)
+    expect(input).toHaveAttribute('aria-errormessage', error.id)
     expect(screen.getByText('حداکثر ۴۰۰۰ کاراکتر مجاز است.')).toBeInTheDocument()
+  })
+
+  it('exposes the send button busy state while a message is sending', () => {
+    const { rerender } = render(
+      <AppThemeProvider>
+        <MessageComposer
+          value="سلام"
+          onChangeText={vi.fn()}
+          onSend={vi.fn()}
+          disabled={false}
+          sending
+        />
+      </AppThemeProvider>,
+    )
+
+    const send = screen.getByRole('button', { name: 'ارسال' })
+    expect(send).toBeDisabled()
+    expect(send).toHaveAttribute('aria-busy', 'true')
+
+    rerender(
+      <AppThemeProvider>
+        <MessageComposer
+          value="سلام"
+          onChangeText={vi.fn()}
+          onSend={vi.fn()}
+          disabled={false}
+          sending={false}
+        />
+      </AppThemeProvider>,
+    )
+    expect(send).toBeEnabled()
+    expect(send).toHaveAttribute('aria-busy', 'false')
   })
 
   it('appends an emoji through the accessible emoji picker', () => {

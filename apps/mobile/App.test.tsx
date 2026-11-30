@@ -4,6 +4,7 @@ import type { CrmContact, CrmContactInput } from '@superapp/crm'
 import App from './App'
 
 const mockStorage = new Map<string, string>()
+const mockSecureStorage = new Map<string, string>()
 let mockCrmHasPin = false
 let mockCrmContacts: CrmContact[] = []
 const mockCrmRepository = {
@@ -31,6 +32,7 @@ const mockCrmRepository = {
 
 beforeEach(() => {
   mockStorage.clear()
+  mockSecureStorage.clear()
   mockCrmHasPin = false
   mockCrmContacts = []
 })
@@ -58,6 +60,17 @@ jest.mock('expo-network', () => ({
 
 jest.mock('expo-crypto', () => ({
   getRandomBytes: (size: number) => new Uint8Array(size),
+}))
+
+jest.mock('expo-secure-store', () => ({
+  AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 'afterFirstUnlockThisDeviceOnly',
+  getItemAsync: async (key: string) => mockSecureStorage.get(key) ?? null,
+  setItemAsync: async (key: string, value: string) => {
+    mockSecureStorage.set(key, value)
+  },
+  deleteItemAsync: async (key: string) => {
+    mockSecureStorage.delete(key)
+  },
 }))
 
 jest.mock('./src/crm/runtime', () => ({
@@ -139,7 +152,9 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 describe('Independent service auth', () => {
   it('keeps messaging, account and local CRM sessions independent', async () => {
-    const { getByLabelText, getAllByText, getByText, queryByText } = await render(<App />)
+    const { getByLabelText, getByRole, getAllByText, getByText, queryByText } = await render(
+      <App />,
+    )
     await act(async () => {})
 
     expect(getByLabelText('راه‌اندازی قفل CRM')).toBeTruthy()
@@ -152,6 +167,7 @@ describe('Independent service auth', () => {
       fireEvent.press(getByLabelText('اتصال به پیام‌رسان'))
     })
     await waitFor(() => expect(getByText('علی محمدی')).toBeTruthy())
+    expect(getByLabelText('خروج از سرویس')).toBeTruthy()
 
     await act(async () => {
       fireEvent.press(getByLabelText('فیلتر خوانده‌نشده'))
@@ -172,7 +188,7 @@ describe('Independent service auth', () => {
     })
     await waitFor(() => expect(getByText('علی محمدی')).toBeTruthy())
     await act(async () => {
-      fireEvent.press(getByLabelText('باز کردن گفتگو علی محمدی'))
+      fireEvent.press(getByRole('button', { name: /علی محمدی/ }))
     })
     await waitFor(() => expect(getByLabelText('تاریخچه پیام‌ها')).toBeTruthy())
     await act(async () => {

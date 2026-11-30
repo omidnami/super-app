@@ -183,8 +183,8 @@ describe('AccountingScreen', () => {
       within(receiptRow).getByRole('cell', { name: persianMoney(receipt.total.amount) }),
     ).toBeInTheDocument()
 
-    const invoiceTransaction = screen.getByRole('button', { name: `تراکنش ${invoice.code}` })
-    const receiptTransaction = screen.getByRole('button', { name: `تراکنش ${receipt.code}` })
+    const invoiceTransaction = screen.getByRole('button', { name: new RegExp(invoice.code) })
+    const receiptTransaction = screen.getByRole('button', { name: new RegExp(receipt.code) })
     expect(within(invoiceTransaction).getByText(invoice.counterparty_name)).toBeInTheDocument()
     expect(
       within(invoiceTransaction).getByText(persianMoney(invoice.total.amount)),

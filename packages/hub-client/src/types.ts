@@ -23,19 +23,27 @@ export type HubEvent =
   | { type: 'connect' }
   | { type: 'authenticated'; payload: { project_id?: string; role?: string } }
   | { type: 'disconnect'; reason?: string }
-  | { type: 'connect_error'; error: string }
+  | { type: 'connect_error'; error: string; status?: number; retryable?: boolean }
   | { type: 'chat'; message: HubMessage }
   | { type: 'chat_error'; error: HubAck }
 
+export interface HubConnectOptions {
+  url: string
+  connectionToken: string
+  expectedProjectId?: string
+  expectedRole?: string
+  signal?: AbortSignal
+}
+
 export interface HubTransport {
-  connect(options: { url: string; connectionToken: string }): Promise<void>
+  connect(options: HubConnectOptions): Promise<void>
   disconnect(): void
   send(message: HubMessage, context?: HubSendContext): Promise<HubAck>
   subscribe(listener: (event: HubEvent) => void): () => void
 }
 
 export interface TicketAdapter {
-  create(session: ServiceSession): Promise<ConnectionTicket>
+  create(session: ServiceSession, signal?: AbortSignal): Promise<ConnectionTicket>
 }
 
 export interface HubConnectionContextValue {

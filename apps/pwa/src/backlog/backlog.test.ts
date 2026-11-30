@@ -195,7 +195,8 @@ describe('conversation sync API', () => {
     })
     expect(calls[0]?.init?.method).toBe('GET')
     expect(new Headers(calls[0]?.init?.headers).get('Authorization')).toBe('Bearer access-token')
-    expect(calls[0]?.init?.signal).toBe(controller.signal)
+    expect(calls[0]?.init?.signal).toBeInstanceOf(AbortSignal)
+    expect(calls[0]?.init?.signal).not.toBe(controller.signal)
   })
 
   it('rejects malformed sync results and preserves HTTP 410 errors', async () => {

@@ -183,7 +183,7 @@ export function AccountingDocumentCard({
 }) {
   const { tokens } = useTheme()
   return (
-    <Card onPress={onPress} accessibilityLabel={`جزئیات سند ${document.code}`}>
+    <Card onPress={onPress}>
       <View style={styles.rowBetween}>
         <Text style={{ ...tokens.typography.title, color: tokens.color.textPrimary }}>
           {document.code}
@@ -229,11 +229,7 @@ export function TransactionList({
   return (
     <View accessibilityLabel="فهرست تراکنش‌های مالی" style={{ gap: 8 }}>
       {documents.map((document) => (
-        <Card
-          key={document.id}
-          onPress={() => onPress(document)}
-          accessibilityLabel={`تراکنش ${document.code}`}
-        >
+        <Card key={document.id} onPress={() => onPress(document)}>
           <View style={styles.rowBetween}>
             <View style={{ flex: 1 }}>
               <Text style={{ ...tokens.typography.body, color: tokens.color.textPrimary }}>

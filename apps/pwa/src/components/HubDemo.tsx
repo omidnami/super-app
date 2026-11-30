@@ -5,12 +5,7 @@ import {
   INBOX_PAGE_SIZE,
   useConversationInbox,
 } from '@superapp/conversation-inbox'
-import {
-  createMockHubTransport,
-  createMockTicketAdapter,
-  HubConnectionProvider,
-  useHubConnection,
-} from '@superapp/hub-client'
+import { HubConnectionProvider, useHubConnection } from '@superapp/hub-client'
 import { useServiceSession } from '@superapp/ui'
 import { useTheme } from '@superapp/theme'
 import {
@@ -23,9 +18,10 @@ import {
   Tabs,
 } from '@superapp/ui/web'
 import { conversationApi } from '../conversations/api'
+import { useOnlineStatus } from '../hooks/useOnlineStatus'
+import { createHubRuntime, type HubRuntimeMode } from '../hub/runtime'
 
-const ticketAdapter = createMockTicketAdapter()
-const mockHub = createMockHubTransport()
+const hubRuntime = createHubRuntime()
 
 const stateLabels = {
   disconnected: 'قطع',
@@ -36,7 +32,7 @@ const stateLabels = {
   error: 'خطا',
 }
 
-function HubDemo() {
+function HubDemo({ mode }: { mode: HubRuntimeMode }) {
   const { tokens } = useTheme()
   const {
     state,
@@ -45,7 +41,6 @@ function HubDemo() {
     bufferedCount,
     retry,
     disconnect,
-    sendMessage,
     subscribe,
   } = useHubConnection()
   const [lastMessage, setLastMessage] = useState('')
@@ -55,22 +50,10 @@ function HubDemo() {
     [subscribe],
   )
 
-  const sendTestMessage = async () => {
-    await sendMessage({
-      user_id: '501',
-      sender: 'operator',
-      text: 'پیام آزمایشی از اپ',
-      file: null,
-      robot_id: '987654',
-      timestamp: Date.now(),
-      source: 'bale',
-    })
-  }
-
   return (
     <Card>
       <div className="gallery-stack">
-        <Badge label="Support Hub · Mock" tone="primary" />
+        <Badge label={`Support Hub · ${mode === 'mock' ? 'Mock' : 'Planet'}`} tone="primary" />
         <h2>اتصال Real-Time</h2>
         <p>Ticket کوتاه‌عمر، reconnect کنترل‌شده و Buffer رویدادها فعال هستند.</p>
         <StatusPill
@@ -92,11 +75,6 @@ function HubDemo() {
           <p style={{ color: tokens.color.success }}>آخرین پیام: {lastMessage}</p>
         ) : null}
         <div className="gallery-row">
-          <Button
-            label="ارسال پیام آزمایشی"
-            disabled={state !== 'connected'}
-            onPress={() => void sendTestMessage()}
-          />
           {state === 'connected' ? (
             <Button label="قطع اتصال" variant="secondary" onPress={disconnect} />
           ) : (
@@ -138,23 +116,14 @@ export function MessagingHub() {
   const [activeTab, setActiveTab] = useState('inbox')
   const [conversation, setConversation] = useState<Conversation | null>(null)
   const [operators, setOperators] = useState<OperatorSummary[]>([])
-  const [isOnline, setIsOnline] = useState(() => navigator.onLine)
-  useEffect(() => {
-    const update = () => setIsOnline(navigator.onLine)
-    window.addEventListener('online', update)
-    window.addEventListener('offline', update)
-    return () => {
-      window.removeEventListener('online', update)
-      window.removeEventListener('offline', update)
-    }
-  }, [])
+  const isOnline = useOnlineStatus()
   if (!session) return null
 
   return (
     <HubConnectionProvider
       session={session}
-      ticketAdapter={ticketAdapter}
-      transport={mockHub.transport}
+      ticketAdapter={hubRuntime.ticketAdapter}
+      transport={hubRuntime.transport}
     >
       <div className="gallery-stack">
         <Tabs
@@ -188,7 +157,7 @@ export function MessagingHub() {
         ) : activeTab === 'inbox' ? (
           <MessagingInbox onOpenConversation={setConversation} onOperatorsChange={setOperators} />
         ) : (
-          <HubDemo />
+          <HubDemo mode={hubRuntime.mode} />
         )}
       </div>
     </HubConnectionProvider>

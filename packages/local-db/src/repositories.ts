@@ -84,6 +84,21 @@ interface AccountingRow {
   synced_at: string
   expires_at: string
   payload_ciphertext: string
+  document_type: string | null
+  document_status: string | null
+  search_code: string | null
+  search_counterparty_name: string | null
+  search_description: string | null
+}
+
+const WRITE_BATCH_SIZE = 200
+
+function batches<T>(items: T[]): T[][] {
+  const result: T[][] = []
+  for (let index = 0; index < items.length; index += WRITE_BATCH_SIZE) {
+    result.push(items.slice(index, index + WRITE_BATCH_SIZE))
+  }
+  return result
 }
 
 function parseJson<T>(value: string | null): T | null {
@@ -148,60 +163,84 @@ export class ConversationRepository {
   constructor(private readonly database: LocalDatabase) {}
 
   async upsert(ownerId: string, conversation: Conversation, syncedAt: string, syncVersion = 0) {
-    await this.database.run(
-      `INSERT INTO cached_conversations (
-        owner_id, project_id, server_id, source, robot_id, chat_id, customer_json,
-        support_level, status, assignee_json, last_message, last_message_at,
-        unread_count, created_at, updated_at, deleted_at, synced_at, cache_status, sync_version
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(owner_id, server_id) DO UPDATE SET
-        project_id = excluded.project_id,
-        source = excluded.source,
-        robot_id = excluded.robot_id,
-        chat_id = excluded.chat_id,
-        customer_json = excluded.customer_json,
-        support_level = excluded.support_level,
-        status = excluded.status,
-        assignee_json = excluded.assignee_json,
-        last_message = excluded.last_message,
-        last_message_at = excluded.last_message_at,
-        unread_count = excluded.unread_count,
-        created_at = excluded.created_at,
-        updated_at = excluded.updated_at,
-        deleted_at = excluded.deleted_at,
-        synced_at = excluded.synced_at,
-        cache_status = excluded.cache_status,
-        sync_version = excluded.sync_version
-      WHERE (cached_conversations.deleted_at IS NULL
-        AND (excluded.updated_at > cached_conversations.updated_at
-          OR (excluded.updated_at = cached_conversations.updated_at
-            AND excluded.sync_version >= cached_conversations.sync_version)))
-        OR (cached_conversations.deleted_at IS NOT NULL
-        AND (excluded.updated_at > cached_conversations.updated_at
-          OR (excluded.updated_at = cached_conversations.updated_at
-            AND excluded.sync_version > cached_conversations.sync_version)))`,
-      [
-        ownerId,
-        conversation.project_id,
-        conversation.id,
-        conversation.source,
-        conversation.robot_id,
-        conversation.chat_id,
-        JSON.stringify(conversation.customer),
-        conversation.support_level,
-        conversation.status,
-        conversation.assignee ? JSON.stringify(conversation.assignee) : null,
-        conversation.last_message,
-        conversation.last_message_at,
-        conversation.unread_count,
-        conversation.created_at,
-        conversation.updated_at,
-        conversation.deleted_at,
-        syncedAt,
-        'synced',
-        syncVersion,
-      ],
-    )
+    await this.upsertMany(ownerId, [conversation], syncedAt, syncVersion)
+  }
+
+  async upsertMany(
+    ownerId: string,
+    conversations: Conversation[],
+    syncedAt: string,
+    syncVersion = 0,
+  ) {
+    for (const batch of batches(conversations)) {
+      const rows = batch.map((conversation) => ({
+        owner_id: ownerId,
+        project_id: conversation.project_id,
+        server_id: conversation.id,
+        source: conversation.source,
+        robot_id: conversation.robot_id,
+        chat_id: conversation.chat_id,
+        customer_json: JSON.stringify(conversation.customer),
+        support_level: conversation.support_level,
+        status: conversation.status,
+        assignee_json: conversation.assignee ? JSON.stringify(conversation.assignee) : null,
+        last_message: conversation.last_message,
+        last_message_at: conversation.last_message_at,
+        unread_count: conversation.unread_count,
+        created_at: conversation.created_at,
+        updated_at: conversation.updated_at,
+        deleted_at: conversation.deleted_at,
+        synced_at: syncedAt,
+        cache_status: 'synced',
+        sync_version: syncVersion,
+      }))
+      await this.database.run(
+        `INSERT INTO cached_conversations (
+          owner_id, project_id, server_id, source, robot_id, chat_id, customer_json,
+          support_level, status, assignee_json, last_message, last_message_at,
+          unread_count, created_at, updated_at, deleted_at, synced_at, cache_status, sync_version
+        ) SELECT
+          json_extract(value, '$.owner_id'), json_extract(value, '$.project_id'),
+          json_extract(value, '$.server_id'), json_extract(value, '$.source'),
+          json_extract(value, '$.robot_id'), json_extract(value, '$.chat_id'),
+          json_extract(value, '$.customer_json'), json_extract(value, '$.support_level'),
+          json_extract(value, '$.status'), json_extract(value, '$.assignee_json'),
+          json_extract(value, '$.last_message'), json_extract(value, '$.last_message_at'),
+          json_extract(value, '$.unread_count'), json_extract(value, '$.created_at'),
+          json_extract(value, '$.updated_at'), json_extract(value, '$.deleted_at'),
+          json_extract(value, '$.synced_at'), json_extract(value, '$.cache_status'),
+          json_extract(value, '$.sync_version')
+        FROM json_each(?)
+        WHERE TRUE
+        ON CONFLICT(owner_id, server_id) DO UPDATE SET
+          project_id = excluded.project_id,
+          source = excluded.source,
+          robot_id = excluded.robot_id,
+          chat_id = excluded.chat_id,
+          customer_json = excluded.customer_json,
+          support_level = excluded.support_level,
+          status = excluded.status,
+          assignee_json = excluded.assignee_json,
+          last_message = excluded.last_message,
+          last_message_at = excluded.last_message_at,
+          unread_count = excluded.unread_count,
+          created_at = excluded.created_at,
+          updated_at = excluded.updated_at,
+          deleted_at = excluded.deleted_at,
+          synced_at = excluded.synced_at,
+          cache_status = excluded.cache_status,
+          sync_version = excluded.sync_version
+        WHERE (cached_conversations.deleted_at IS NULL
+          AND (excluded.updated_at > cached_conversations.updated_at
+            OR (excluded.updated_at = cached_conversations.updated_at
+              AND excluded.sync_version >= cached_conversations.sync_version)))
+          OR (cached_conversations.deleted_at IS NOT NULL
+          AND (excluded.updated_at > cached_conversations.updated_at
+            OR (excluded.updated_at = cached_conversations.updated_at
+              AND excluded.sync_version > cached_conversations.sync_version)))`,
+        [JSON.stringify(rows)],
+      )
+    }
   }
 
   async markDeleted(
@@ -218,6 +257,31 @@ export class ConversationRepository {
          AND (? > updated_at OR (? = updated_at AND ? > sync_version))`,
       [deletedAt, deletedAt, syncedAt, syncVersion, ownerId, id, deletedAt, deletedAt, syncVersion],
     )
+  }
+
+  async markDeletedMany(
+    ownerId: string,
+    deletions: { id: string; deletedAt: string; syncVersion?: number }[],
+    syncedAt: string,
+  ) {
+    for (const batch of batches(
+      deletions.map((deletion) => ({ ...deletion, syncVersion: deletion.syncVersion ?? 0 })),
+    )) {
+      await this.database.run(
+        `UPDATE cached_conversations
+         SET deleted_at = json_extract(change.value, '$.deletedAt'),
+             updated_at = json_extract(change.value, '$.deletedAt'),
+             synced_at = ?, cache_status = 'deleted',
+             sync_version = json_extract(change.value, '$.syncVersion')
+         FROM json_each(?) AS change
+         WHERE cached_conversations.owner_id = ?
+           AND cached_conversations.server_id = json_extract(change.value, '$.id')
+           AND (json_extract(change.value, '$.deletedAt') > cached_conversations.updated_at
+             OR (json_extract(change.value, '$.deletedAt') = cached_conversations.updated_at
+               AND json_extract(change.value, '$.syncVersion') > cached_conversations.sync_version))`,
+        [syncedAt, JSON.stringify(batch), ownerId],
+      )
+    }
   }
 
   async markMissingDeleted(
@@ -331,6 +395,37 @@ export class MessageRepository {
     )
   }
 
+  async deleteSyntheticDuplicates(ownerId: string, messages: CanonicalMessage[]) {
+    const rows = messages
+      .filter((message) => !message.id.startsWith('hub_'))
+      .map((message) => ({
+        conversation_id: message.conversation_id,
+        sender: message.sender,
+        text: message.text,
+        sent_at: message.sent_at,
+        attachment_id: message.attachment?.id ?? null,
+      }))
+    for (const batch of batches(rows)) {
+      await this.database.run(
+        `DELETE FROM cached_messages
+         WHERE owner_id = ? AND server_id GLOB 'hub_*'
+           AND EXISTS (
+             SELECT 1 FROM json_each(?) AS duplicate
+             WHERE duplicate.conversation_id = cached_messages.conversation_id
+               AND duplicate.sender = cached_messages.sender
+               AND duplicate.text = cached_messages.text
+               AND duplicate.sent_at = cached_messages.sent_at
+               AND (
+                 (duplicate.attachment_id IS NULL AND cached_messages.attachment_json IS NULL)
+                 OR (duplicate.attachment_id IS NOT NULL
+                   AND json_extract(cached_messages.attachment_json, '$.id') = duplicate.attachment_id)
+               )
+           )`,
+        [ownerId, JSON.stringify(batch)],
+      )
+    }
+  }
+
   async upsert(
     ownerId: string,
     message: CanonicalMessage,
@@ -338,55 +433,79 @@ export class MessageRepository {
     syncVersion = 0,
     force = false,
   ) {
-    await this.database.run(
-      `INSERT INTO cached_messages (
-        owner_id, server_id, conversation_id, client_mutation_id, sender,
-        sender_id, text, attachment_json, sent_at, created_at, updated_at,
-        deleted_at, delivery_status, synced_at, cache_status, sync_version
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(owner_id, server_id) DO UPDATE SET
-        conversation_id = excluded.conversation_id,
-        client_mutation_id = excluded.client_mutation_id,
-        sender = excluded.sender,
-        sender_id = excluded.sender_id,
-        text = excluded.text,
-        attachment_json = excluded.attachment_json,
-        sent_at = excluded.sent_at,
-        created_at = excluded.created_at,
-        updated_at = excluded.updated_at,
-        deleted_at = excluded.deleted_at,
-        delivery_status = excluded.delivery_status,
-        synced_at = excluded.synced_at,
-        cache_status = excluded.cache_status,
-        sync_version = excluded.sync_version
-      WHERE ? = 1 OR (cached_messages.deleted_at IS NULL
-        AND (excluded.updated_at > cached_messages.updated_at
-          OR (excluded.updated_at = cached_messages.updated_at
-            AND excluded.sync_version >= cached_messages.sync_version)))
-        OR (cached_messages.deleted_at IS NOT NULL
-        AND (excluded.updated_at > cached_messages.updated_at
-          OR (excluded.updated_at = cached_messages.updated_at
-            AND excluded.sync_version > cached_messages.sync_version)))`,
-      [
-        ownerId,
-        message.id,
-        message.conversation_id,
-        message.client_mutation_id,
-        message.sender,
-        message.sender_id,
-        message.text,
-        message.attachment ? JSON.stringify(message.attachment) : null,
-        message.sent_at,
-        message.created_at,
-        message.updated_at,
-        message.deleted_at,
-        message.delivery_status,
-        syncedAt,
-        'synced',
-        syncVersion,
-        force ? 1 : 0,
-      ],
-    )
+    await this.upsertMany(ownerId, [message], syncedAt, syncVersion, force)
+  }
+
+  async upsertMany(
+    ownerId: string,
+    messages: CanonicalMessage[],
+    syncedAt: string,
+    syncVersion = 0,
+    force = false,
+    syncVersions?: number[],
+  ) {
+    for (const [batchIndex, batch] of batches(messages).entries()) {
+      const rows = batch.map((message, index) => ({
+        owner_id: ownerId,
+        server_id: message.id,
+        conversation_id: message.conversation_id,
+        client_mutation_id: message.client_mutation_id,
+        sender: message.sender,
+        sender_id: message.sender_id,
+        text: message.text,
+        attachment_json: message.attachment ? JSON.stringify(message.attachment) : null,
+        sent_at: message.sent_at,
+        created_at: message.created_at,
+        updated_at: message.updated_at,
+        deleted_at: message.deleted_at,
+        delivery_status: message.delivery_status,
+        synced_at: syncedAt,
+        cache_status: 'synced',
+        sync_version: syncVersion,
+        force: force ? 1 : 0,
+      }))
+      await this.database.run(
+        `INSERT INTO cached_messages (
+          owner_id, server_id, conversation_id, client_mutation_id, sender,
+          sender_id, text, attachment_json, sent_at, created_at, updated_at,
+          deleted_at, delivery_status, synced_at, cache_status, sync_version
+        ) SELECT
+          json_extract(value, '$.owner_id'), json_extract(value, '$.server_id'),
+          json_extract(value, '$.conversation_id'), json_extract(value, '$.client_mutation_id'),
+          json_extract(value, '$.sender'), json_extract(value, '$.sender_id'),
+          json_extract(value, '$.text'), json_extract(value, '$.attachment_json'),
+          json_extract(value, '$.sent_at'), json_extract(value, '$.created_at'),
+          json_extract(value, '$.updated_at'), json_extract(value, '$.deleted_at'),
+          json_extract(value, '$.delivery_status'), json_extract(value, '$.synced_at'),
+          json_extract(value, '$.cache_status'), json_extract(value, '$.sync_version')
+        FROM json_each(?)
+        WHERE TRUE
+        ON CONFLICT(owner_id, server_id) DO UPDATE SET
+          conversation_id = excluded.conversation_id,
+          client_mutation_id = excluded.client_mutation_id,
+          sender = excluded.sender,
+          sender_id = excluded.sender_id,
+          text = excluded.text,
+          attachment_json = excluded.attachment_json,
+          sent_at = excluded.sent_at,
+          created_at = excluded.created_at,
+          updated_at = excluded.updated_at,
+          deleted_at = excluded.deleted_at,
+          delivery_status = excluded.delivery_status,
+          synced_at = excluded.synced_at,
+          cache_status = excluded.cache_status,
+          sync_version = excluded.sync_version
+        WHERE ${force ? 'TRUE' : 'FALSE'} OR (cached_messages.deleted_at IS NULL
+          AND (excluded.updated_at > cached_messages.updated_at
+            OR (excluded.updated_at = cached_messages.updated_at
+              AND excluded.sync_version >= cached_messages.sync_version)))
+          OR (cached_messages.deleted_at IS NOT NULL
+          AND (excluded.updated_at > cached_messages.updated_at
+            OR (excluded.updated_at = cached_messages.updated_at
+              AND excluded.sync_version > cached_messages.sync_version)))`,
+        [JSON.stringify(rows)],
+      )
+    }
   }
 
   async markDeleted(
@@ -403,6 +522,31 @@ export class MessageRepository {
          AND (? > updated_at OR (? = updated_at AND ? > sync_version))`,
       [deletedAt, deletedAt, syncedAt, syncVersion, ownerId, id, deletedAt, deletedAt, syncVersion],
     )
+  }
+
+  async markDeletedMany(
+    ownerId: string,
+    deletions: { id: string; deletedAt: string; syncVersion?: number }[],
+    syncedAt: string,
+  ) {
+    for (const batch of batches(
+      deletions.map((deletion) => ({ ...deletion, syncVersion: deletion.syncVersion ?? 0 })),
+    )) {
+      await this.database.run(
+        `UPDATE cached_messages
+         SET deleted_at = json_extract(change.value, '$.deletedAt'),
+             updated_at = json_extract(change.value, '$.deletedAt'),
+             synced_at = ?, cache_status = 'deleted',
+             sync_version = json_extract(change.value, '$.syncVersion')
+         FROM json_each(?) AS change
+         WHERE cached_messages.owner_id = ?
+           AND cached_messages.server_id = json_extract(change.value, '$.id')
+           AND (json_extract(change.value, '$.deletedAt') > cached_messages.updated_at
+             OR (json_extract(change.value, '$.deletedAt') = cached_messages.updated_at
+               AND json_extract(change.value, '$.syncVersion') > cached_messages.sync_version))`,
+        [syncedAt, JSON.stringify(batch), ownerId],
+      )
+    }
   }
 
   async markMissingDeleted(
@@ -499,35 +643,51 @@ export class OrderRepository {
   constructor(private readonly database: LocalDatabase) {}
 
   async upsert(ownerId: string, order: Order, syncedAt: string) {
-    await this.database.run(
-      `INSERT INTO cached_orders (
-        owner_id, server_id, code, customer_name, status, payment_status,
-        total_amount, currency, payload_json, created_at, updated_at, deleted_at, synced_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(owner_id, server_id) DO UPDATE SET
-        code = excluded.code, customer_name = excluded.customer_name,
-        status = excluded.status, payment_status = excluded.payment_status,
-        total_amount = excluded.total_amount, currency = excluded.currency,
-        payload_json = excluded.payload_json, created_at = excluded.created_at,
-        updated_at = excluded.updated_at, deleted_at = excluded.deleted_at,
-        synced_at = excluded.synced_at
-      WHERE excluded.updated_at >= cached_orders.updated_at`,
-      [
-        ownerId,
-        order.id,
-        order.code,
-        order.customer_name,
-        order.status,
-        order.payment_status,
-        order.total.amount,
-        order.total.currency,
-        JSON.stringify(order),
-        order.created_at,
-        order.updated_at,
-        order.deleted_at,
-        syncedAt,
-      ],
-    )
+    await this.upsertMany(ownerId, [order], syncedAt)
+  }
+
+  async upsertMany(ownerId: string, orders: Order[], syncedAt: string) {
+    for (const batch of batches(orders)) {
+      const rows = batch.map((order) => ({
+        owner_id: ownerId,
+        server_id: order.id,
+        code: order.code,
+        customer_name: order.customer_name,
+        status: order.status,
+        payment_status: order.payment_status,
+        total_amount: order.total.amount,
+        currency: order.total.currency,
+        payload_json: JSON.stringify(order),
+        created_at: order.created_at,
+        updated_at: order.updated_at,
+        deleted_at: order.deleted_at,
+        synced_at: syncedAt,
+      }))
+      await this.database.run(
+        `INSERT INTO cached_orders (
+          owner_id, server_id, code, customer_name, status, payment_status,
+          total_amount, currency, payload_json, created_at, updated_at, deleted_at, synced_at
+        ) SELECT
+          json_extract(value, '$.owner_id'), json_extract(value, '$.server_id'),
+          json_extract(value, '$.code'), json_extract(value, '$.customer_name'),
+          json_extract(value, '$.status'), json_extract(value, '$.payment_status'),
+          json_extract(value, '$.total_amount'), json_extract(value, '$.currency'),
+          json_extract(value, '$.payload_json'), json_extract(value, '$.created_at'),
+          json_extract(value, '$.updated_at'), json_extract(value, '$.deleted_at'),
+          json_extract(value, '$.synced_at')
+        FROM json_each(?)
+        WHERE TRUE
+        ON CONFLICT(owner_id, server_id) DO UPDATE SET
+          code = excluded.code, customer_name = excluded.customer_name,
+          status = excluded.status, payment_status = excluded.payment_status,
+          total_amount = excluded.total_amount, currency = excluded.currency,
+          payload_json = excluded.payload_json, created_at = excluded.created_at,
+          updated_at = excluded.updated_at, deleted_at = excluded.deleted_at,
+          synced_at = excluded.synced_at
+        WHERE excluded.updated_at >= cached_orders.updated_at`,
+        [JSON.stringify(rows)],
+      )
+    }
   }
 
   async markDeleted(ownerId: string, id: string, deletedAt: string, syncedAt: string) {
@@ -582,33 +742,48 @@ export class ProductRepository {
   constructor(private readonly database: LocalDatabase) {}
 
   async upsert(ownerId: string, product: Product, syncedAt: string) {
-    await this.database.run(
-      `INSERT INTO cached_products (
-        owner_id, server_id, title, slug, status, price_amount, currency,
-        inventory_quantity, payload_json, updated_at, deleted_at, synced_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(owner_id, server_id) DO UPDATE SET
-        title = excluded.title, slug = excluded.slug, status = excluded.status,
-        price_amount = excluded.price_amount, currency = excluded.currency,
-        inventory_quantity = excluded.inventory_quantity,
-        payload_json = excluded.payload_json, updated_at = excluded.updated_at,
-        deleted_at = excluded.deleted_at, synced_at = excluded.synced_at
-      WHERE excluded.updated_at >= cached_products.updated_at`,
-      [
-        ownerId,
-        product.id,
-        product.title,
-        product.slug,
-        product.status,
-        product.price.amount,
-        product.price.currency,
-        product.inventory_quantity,
-        JSON.stringify(product),
-        product.updated_at,
-        product.deleted_at,
-        syncedAt,
-      ],
-    )
+    await this.upsertMany(ownerId, [product], syncedAt)
+  }
+
+  async upsertMany(ownerId: string, products: Product[], syncedAt: string) {
+    for (const batch of batches(products)) {
+      const rows = batch.map((product) => ({
+        owner_id: ownerId,
+        server_id: product.id,
+        title: product.title,
+        slug: product.slug,
+        status: product.status,
+        price_amount: product.price.amount,
+        currency: product.price.currency,
+        inventory_quantity: product.inventory_quantity,
+        payload_json: JSON.stringify(product),
+        updated_at: product.updated_at,
+        deleted_at: product.deleted_at,
+        synced_at: syncedAt,
+      }))
+      await this.database.run(
+        `INSERT INTO cached_products (
+          owner_id, server_id, title, slug, status, price_amount, currency,
+          inventory_quantity, payload_json, updated_at, deleted_at, synced_at
+        ) SELECT
+          json_extract(value, '$.owner_id'), json_extract(value, '$.server_id'),
+          json_extract(value, '$.title'), json_extract(value, '$.slug'),
+          json_extract(value, '$.status'), json_extract(value, '$.price_amount'),
+          json_extract(value, '$.currency'), json_extract(value, '$.inventory_quantity'),
+          json_extract(value, '$.payload_json'), json_extract(value, '$.updated_at'),
+          json_extract(value, '$.deleted_at'), json_extract(value, '$.synced_at')
+        FROM json_each(?)
+        WHERE TRUE
+        ON CONFLICT(owner_id, server_id) DO UPDATE SET
+          title = excluded.title, slug = excluded.slug, status = excluded.status,
+          price_amount = excluded.price_amount, currency = excluded.currency,
+          inventory_quantity = excluded.inventory_quantity,
+          payload_json = excluded.payload_json, updated_at = excluded.updated_at,
+          deleted_at = excluded.deleted_at, synced_at = excluded.synced_at
+        WHERE excluded.updated_at >= cached_products.updated_at`,
+        [JSON.stringify(rows)],
+      )
+    }
   }
 
   async markDeleted(ownerId: string, id: string, deletedAt: string, syncedAt: string) {
@@ -661,10 +836,42 @@ export class ProductRepository {
 
 export const ACCOUNTING_CACHE_RETENTION_DAYS = 30
 
-interface AccountingRepositoryOptions {
+export type AccountingSearchEncoder = (ownerId: string, value: string) => Promise<string>
+
+export interface AccountingRepositoryOptions {
   cipher?: PayloadCipher
   retentionDays?: number
   now?: () => Date
+  searchEncoder?: AccountingSearchEncoder
+}
+
+async function encodeAccountingSearch(ownerId: string, value: string) {
+  if (!globalThis.crypto?.subtle) {
+    throw new Error('Accounting cache requires a search encoder on this platform.')
+  }
+  const input = new TextEncoder().encode(
+    `superapp.accounting.search.v1\0${ownerId}\0${value}`,
+  )
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', input)
+  return Array.from(new Uint8Array(digest).slice(0, 12), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('')
+}
+
+function createAccountSearchText(encoder: AccountingSearchEncoder) {
+  const characters = new Map<string, string>()
+  return async (ownerId: string, value: string) => {
+    let encoded = ''
+    for (const character of value.toLocaleLowerCase('fa')) {
+      let token = characters.get(character)
+      if (!token) {
+        token = await encoder(ownerId, character)
+        characters.set(character, token)
+      }
+      encoded += token
+    }
+    return encoded
+  }
 }
 
 function dateBoundary(value: string | undefined, endOfDay: boolean) {
@@ -688,6 +895,8 @@ export class AccountingRepository {
   private readonly cipher?: PayloadCipher
   private readonly retentionDays: number
   private readonly now: () => Date
+  private readonly searchEncoder?: AccountingSearchEncoder
+  private readonly encodeSearchText: (ownerId: string, value: string) => Promise<string>
 
   constructor(
     private readonly database: LocalDatabase,
@@ -699,6 +908,8 @@ export class AccountingRepository {
       365,
     )
     this.now = options.now || (() => new Date())
+    this.searchEncoder = options.searchEncoder
+    this.encodeSearchText = createAccountingSearchText(options.searchEncoder || encodeAccountingSearch)
   }
 
   private requireCipher() {
@@ -723,30 +934,61 @@ export class AccountingRepository {
   }
 
   async upsert(ownerId: string, document: AccountingDocument, syncedAt: string) {
-    const payloadCiphertext = await this.requireCipher().encrypt(JSON.stringify(document))
-    await this.database.run(
-      `INSERT INTO cached_accounting_documents (
-        owner_id, server_id, issued_at, updated_at, deleted_at, synced_at, expires_at, payload_ciphertext
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(owner_id, server_id) DO UPDATE SET
-        issued_at = excluded.issued_at,
-        updated_at = excluded.updated_at,
-        deleted_at = excluded.deleted_at,
-        synced_at = excluded.synced_at,
-        expires_at = excluded.expires_at,
-        payload_ciphertext = excluded.payload_ciphertext
-      WHERE excluded.updated_at >= cached_accounting_documents.updated_at`,
-      [
-        ownerId,
-        document.id,
-        document.issued_at,
-        document.updated_at,
-        document.deleted_at,
-        syncedAt,
-        this.expiresAt(),
-        payloadCiphertext,
-      ],
-    )
+    await this.upsertMany(ownerId, [document], syncedAt)
+  }
+
+  async upsertMany(ownerId: string, documents: AccountingDocument[], syncedAt: string) {
+    const cipher = this.requireCipher()
+    const rows = []
+    for (const document of documents) {
+      rows.push({
+        owner_id: ownerId,
+        server_id: document.id,
+        issued_at: document.issued_at,
+        updated_at: document.updated_at,
+        deleted_at: document.deleted_at,
+        synced_at: syncedAt,
+        expires_at: this.expiresAt(),
+        payload_ciphertext: await cipher.encrypt(JSON.stringify(document)),
+        document_type: document.type,
+        document_status: document.status,
+        search_code: await this.encodeSearchText(ownerId, document.code),
+        search_counterparty_name: await this.encodeSearchText(ownerId, document.counterparty_name),
+        search_description: await this.encodeSearchText(ownerId, document.description),
+      })
+    }
+    for (const batch of batches(rows)) {
+      await this.database.run(
+        `INSERT INTO cached_accounting_documents (
+          owner_id, server_id, issued_at, updated_at, deleted_at, synced_at, expires_at,
+          payload_ciphertext, document_type, document_status, search_code,
+          search_counterparty_name, search_description
+        ) SELECT
+          json_extract(value, '$.owner_id'), json_extract(value, '$.server_id'),
+          json_extract(value, '$.issued_at'), json_extract(value, '$.updated_at'),
+          json_extract(value, '$.deleted_at'), json_extract(value, '$.synced_at'),
+          json_extract(value, '$.expires_at'), json_extract(value, '$.payload_ciphertext'),
+          json_extract(value, '$.document_type'), json_extract(value, '$.document_status'),
+          json_extract(value, '$.search_code'), json_extract(value, '$.search_counterparty_name'),
+          json_extract(value, '$.search_description')
+        FROM json_each(?)
+        WHERE TRUE
+        ON CONFLICT(owner_id, server_id) DO UPDATE SET
+          issued_at = excluded.issued_at,
+          updated_at = excluded.updated_at,
+          deleted_at = excluded.deleted_at,
+          synced_at = excluded.synced_at,
+          expires_at = excluded.expires_at,
+          payload_ciphertext = excluded.payload_ciphertext,
+          document_type = excluded.document_type,
+          document_status = excluded.document_status,
+          search_code = excluded.search_code,
+          search_counterparty_name = excluded.search_counterparty_name,
+          search_description = excluded.search_description
+        WHERE excluded.updated_at >= cached_accounting_documents.updated_at`,
+        [JSON.stringify(batch)],
+      )
+    }
   }
 
   async markDeleted(ownerId: string, id: string, deletedAt: string, syncedAt: string) {
@@ -803,35 +1045,42 @@ export class AccountingRepository {
       conditions.push('issued_at <= ?')
       params.push(to)
     }
+    if (options.type) {
+      conditions.push('document_type = ?')
+      params.push(options.type)
+    }
+    if (options.status) {
+      conditions.push('document_status = ?')
+      params.push(options.status)
+    }
+    const search = options.search?.trim()
+    if (search) {
+      const encodedSearch = await this.encodeSearchText(ownerId, search)
+      const pattern = `%${escapeLike(encodedSearch)}%`
+      conditions.push(
+        "(search_code LIKE ? ESCAPE '\\' OR search_counterparty_name LIKE ? ESCAPE '\\' OR search_description LIKE ? ESCAPE '\\')",
+      )
+      params.push(pattern, pattern, pattern)
+    }
+    params.push(limit + 1, offset)
     const rows = await this.database.all<AccountingRow>(
-      `SELECT * FROM cached_accounting_documents WHERE ${conditions.join(' AND ')} ORDER BY issued_at DESC, server_id DESC`,
+      `SELECT * FROM cached_accounting_documents
+       WHERE ${conditions.join(' AND ')}
+       ORDER BY issued_at DESC, server_id DESC
+       LIMIT ? OFFSET ?`,
       params,
     )
     const cipher = this.requireCipher()
-    const search = options.search?.trim().toLocaleLowerCase('fa') || ''
-    const filtered: AccountingDocument[] = []
-    for (const row of rows) {
-      const document = JSON.parse(
-        await cipher.decrypt(row.payload_ciphertext),
-      ) as AccountingDocument
-      if (options.type && document.type !== options.type) continue
-      if (options.status && document.status !== options.status) continue
-      if (
-        search &&
-        !document.code.toLocaleLowerCase('fa').includes(search) &&
-        !document.counterparty_name.toLocaleLowerCase('fa').includes(search) &&
-        !document.description.toLocaleLowerCase('fa').includes(search)
-      ) {
-        continue
-      }
-      filtered.push(document)
+    const items: AccountingDocument[] = []
+    for (const row of rows.slice(0, limit)) {
+      items.push(JSON.parse(await cipher.decrypt(row.payload_ciphertext)) as AccountingDocument)
     }
-    const items = filtered.slice(offset, offset + limit)
+    const hasMore = rows.length > limit
     const nextOffset = offset + items.length
     return {
       items,
-      next_cursor: nextOffset < filtered.length ? `offset_${nextOffset}` : null,
-      has_more: nextOffset < filtered.length,
+      next_cursor: hasMore ? `offset_${nextOffset}` : null,
+      has_more: hasMore,
     }
   }
 
@@ -856,6 +1105,7 @@ export class AccountingRepository {
         cipher: this.cipher,
         retentionDays: this.retentionDays,
         now: this.now,
+        searchEncoder: this.searchEncoder,
       }).purgeExpired(ownerId)
       await transaction.run(
         `INSERT INTO cached_reports (owner_id, report_key, payload_json, updated_at, synced_at, expires_at)
@@ -892,9 +1142,10 @@ export class AccountingRepository {
         cipher: this.cipher,
         retentionDays: this.retentionDays,
         now: this.now,
+        searchEncoder: this.searchEncoder,
       })
       await repository.purgeExpired(ownerId)
-      for (const document of documents) await repository.upsert(ownerId, document, syncedAt)
+      await repository.upsertMany(ownerId, documents, syncedAt)
       await new SyncStateRepository(transaction).upsert(ownerId, 'accounting:documents', {
         lastSyncedAt: syncedAt,
         status: 'success',

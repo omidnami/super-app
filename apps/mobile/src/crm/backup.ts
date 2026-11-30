@@ -41,12 +41,21 @@ export async function pickCrmBackup(): Promise<string | null> {
   if (asset.size !== null && asset.size !== undefined && asset.size > MAX_BACKUP_BYTES) {
     throw new Error('حجم فایل Backup بیش از حد مجاز است.')
   }
-
-  const payload = await FileSystem.readAsStringAsync(asset.uri, {
-    encoding: FileSystem.EncodingType.UTF8,
-  })
-  if (!payload || payload.length > MAX_BACKUP_BYTES) {
-    throw new Error('محتوای فایل Backup معتبر نیست.')
+  if (asset.size === null || asset.size === undefined) {
+    const info = await FileSystem.getInfoAsync(asset.uri)
+    if (!info.exists) throw new Error('فایل Backup در دسترس نیست.')
+    if (info.size > MAX_BACKUP_BYTES) throw new Error('حجم فایل Backup بیش از حد مجاز است.')
   }
-  return payload
+
+  try {
+    const payload = await FileSystem.readAsStringAsync(asset.uri, {
+      encoding: FileSystem.EncodingType.UTF8,
+    })
+    if (!payload || payload.length > MAX_BACKUP_BYTES) {
+      throw new Error('محتوای فایل Backup معتبر نیست.')
+    }
+    return payload
+  } finally {
+    await FileSystem.deleteAsync(asset.uri, { idempotent: true }).catch(() => undefined)
+  }
 }

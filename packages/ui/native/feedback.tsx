@@ -14,7 +14,7 @@ import type {
 export function EmptyState({ title, description, actionLabel, onAction, icon }: EmptyStateProps) {
   const { tokens } = useTheme()
   return (
-    <View style={styles.center}>
+    <View role="status" accessibilityLiveRegion="polite" style={styles.center}>
       {icon}
       <Text style={[styles.title, { color: tokens.color.textPrimary }]}>{title}</Text>
       {description ? (
@@ -48,6 +48,8 @@ export function ErrorState({
   const { tokens } = useTheme()
   return (
     <View
+      role="alert"
+      accessibilityLiveRegion="assertive"
       style={[
         styles.center,
         styles.errorBox,
@@ -88,20 +90,30 @@ export function Skeleton({ width = '100%', height = 16, rounded = 8 }: SkeletonP
 export function OfflineBanner({ visible, onRetry }: OfflineBannerProps) {
   const { tokens } = useTheme()
   if (!visible) return null
+  const foreground = readableOnColor(tokens.color.warning)
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="بازتلاش اتصال"
-      onPress={onRetry}
+    <View
+      role="status"
+      accessibilityLiveRegion="polite"
       style={[
         styles.banner,
         { backgroundColor: tokens.color.warning, borderRadius: tokens.radius.md },
       ]}
     >
-      <Text style={{ color: readableOnColor(tokens.color.warning) }}>
+      <Text style={[styles.bannerText, { color: foreground }]}>
         آفلاین هستید؛ داده‌های ذخیره‌شده نمایش داده می‌شوند.
       </Text>
-    </Pressable>
+      {onRetry ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="بازتلاش اتصال"
+          onPress={onRetry}
+          style={styles.bannerAction}
+        >
+          <Text style={{ color: foreground }}>تلاش دوباره</Text>
+        </Pressable>
+      ) : null}
+    </View>
   )
 }
 
@@ -125,10 +137,10 @@ export function SyncStatusBar({ status, lastSyncedAt, onPress }: SyncStatusBarPr
           ? tokens.color.warning
           : tokens.color.info
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
+    <View
+      role="status"
+      accessibilityLiveRegion="polite"
+      accessibilityState={{ busy: status === 'syncing' }}
       style={[styles.syncBar, { borderColor: tokens.color.border, borderRadius: tokens.radius.md }]}
     >
       {status === 'syncing' ? (
@@ -137,7 +149,17 @@ export function SyncStatusBar({ status, lastSyncedAt, onPress }: SyncStatusBarPr
         <View style={[styles.dot, { backgroundColor: color }]} />
       )}
       <Text style={{ color: tokens.color.textSecondary }}>{label}</Text>
-    </Pressable>
+      {onPress ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="نمایش جزئیات وضعیت سینک"
+          onPress={onPress}
+          style={styles.syncAction}
+        >
+          <Text style={{ color: tokens.color.textPrimary }}>جزئیات</Text>
+        </Pressable>
+      ) : null}
+    </View>
   )
 }
 
@@ -149,15 +171,25 @@ export function Toast({ message, tone = 'neutral', onDismiss }: ToastProps) {
       : tone === 'success'
         ? tokens.color.success
         : tokens.color.textPrimary
+  const foreground = readableOnColor(background)
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={message}
-      onPress={onDismiss}
+    <View
+      role={tone === 'error' ? 'alert' : 'status'}
+      accessibilityLiveRegion={tone === 'error' ? 'assertive' : 'polite'}
       style={[styles.toast, { backgroundColor: background, borderRadius: tokens.radius.lg }]}
     >
-      <Text style={{ color: readableOnColor(background) }}>{message}</Text>
-    </Pressable>
+      <Text style={{ color: foreground }}>{message}</Text>
+      {onDismiss ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="بستن پیام"
+          onPress={onDismiss}
+          style={styles.toastDismiss}
+        >
+          <Text style={{ color: foreground }}>×</Text>
+        </Pressable>
+      ) : null}
+    </View>
   )
 }
 
@@ -175,7 +207,15 @@ const styles = StyleSheet.create({
   },
   errorBox: { borderWidth: 1 },
   skeleton: { opacity: 0.7 },
-  banner: { minHeight: 40, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+  banner: {
+    minHeight: 40,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  bannerText: { flex: 1 },
+  bannerAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
   syncBar: {
     minHeight: 40,
     borderWidth: 1,
@@ -184,6 +224,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  syncAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  toast: { minHeight: 44, paddingHorizontal: 16, paddingVertical: 10, alignSelf: 'flex-start' },
+  toast: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  toastDismiss: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 })

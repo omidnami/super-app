@@ -8,6 +8,7 @@ import {
   Text,
   TextInput,
   View,
+  type AccessibilityState,
 } from 'react-native'
 import { useTheme } from '@superapp/theme'
 import { readableOnColor, type ThemeTokens } from '@superapp/design-tokens'
@@ -30,6 +31,12 @@ import type {
   TabsProps,
   TextFieldProps,
 } from '../src/types'
+
+type FieldAccessibilityState = AccessibilityState & { invalid?: boolean }
+
+function invalidAccessibilityProps(invalid: boolean) {
+  return { 'aria-invalid': invalid } as const
+}
 
 function toneColor(tokens: ThemeTokens, tone: BadgeTone) {
   return {
@@ -71,7 +78,7 @@ export function Button({
     ghost: tokens.color.primary,
     danger: readableOnColor(tokens.color.danger),
   }[variant]
-  const height = { sm: 36, md: 44, lg: 52 }[size]
+  const minHeight = { sm: 36, md: 44, lg: 52 }[size]
 
   return (
     <Pressable
@@ -86,8 +93,9 @@ export function Button({
           backgroundColor: background,
           borderColor: variant === 'secondary' ? tokens.color.border : 'transparent',
           borderRadius: tokens.radius.md,
-          height,
+          minHeight,
           paddingHorizontal: tokens.spacing.lg,
+          paddingVertical: tokens.spacing.sm,
           opacity: disabled ? 0.5 : 1,
         },
       ]}
@@ -145,7 +153,12 @@ export function TextField({
         <Text style={[styles.label, { color: tokens.color.textSecondary }]}>{label}</Text>
       ) : null}
       <TextInput
+        {...invalidAccessibilityProps(Boolean(error))}
         accessibilityLabel={accessibilityLabel || label || placeholder}
+        accessibilityHint={
+          error ? `ورودی نامعتبر است. ${error}${hint ? ` ${hint}` : ''}` : hint || undefined
+        }
+        accessibilityState={{ invalid: Boolean(error) } as FieldAccessibilityState}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
@@ -163,8 +176,12 @@ export function TextField({
           },
         ]}
       />
-      {error ? <Text style={[styles.helper, { color: tokens.color.danger }]}>{error}</Text> : null}
-      {!error && hint ? (
+      {error ? (
+        <Text accessibilityRole="alert" style={[styles.helper, { color: tokens.color.danger }]}>
+          {error}
+        </Text>
+      ) : null}
+      {hint ? (
         <Text style={[styles.helper, { color: tokens.color.textTertiary }]}>{hint}</Text>
       ) : null}
     </View>
@@ -215,14 +232,25 @@ export function Select({
   const { tokens } = useTheme()
   const [open, setOpen] = useState(false)
   const selected = options.find((option) => option.value === value)
+  const selectedLabel = selected?.label || placeholder
+  const selectLabel = `${label || 'انتخاب'}، ${selectedLabel}`
   return (
     <View style={{ gap: tokens.spacing.xs }}>
       {label ? (
         <Text style={[styles.label, { color: tokens.color.textSecondary }]}>{label}</Text>
       ) : null}
       <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label || 'انتخاب'}
+        {...invalidAccessibilityProps(Boolean(error))}
+        accessibilityRole="combobox"
+        accessibilityLabel={selectLabel}
+        accessibilityHint={error ? `ورودی نامعتبر است. ${error}` : undefined}
+        accessibilityState={
+          {
+            expanded: open,
+            invalid: Boolean(error),
+          } as FieldAccessibilityState
+        }
+        accessibilityValue={{ text: selectedLabel }}
         onPress={() => setOpen(true)}
         style={[
           styles.input,
@@ -234,16 +262,24 @@ export function Select({
         ]}
       >
         <Text style={{ color: selected ? tokens.color.textPrimary : tokens.color.textTertiary }}>
-          {selected?.label || placeholder}
+          {selectedLabel}
         </Text>
         <Text style={{ color: tokens.color.textTertiary }}>⌄</Text>
       </Pressable>
-      {error ? <Text style={[styles.helper, { color: tokens.color.danger }]}>{error}</Text> : null}
+      {error ? (
+        <Text accessibilityRole="alert" style={[styles.helper, { color: tokens.color.danger }]}>
+          {error}
+        </Text>
+      ) : null}
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable
-          style={[styles.modalBackdrop, { backgroundColor: tokens.color.overlay }]}
-          onPress={() => setOpen(false)}
-        >
+        <View style={[styles.modalBackdrop, { backgroundColor: tokens.color.overlay }]}>
+          <Pressable
+            accessible={false}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+            style={StyleSheet.absoluteFill}
+            onPress={() => setOpen(false)}
+          />
           <View
             style={[
               styles.optionSheet,
@@ -253,8 +289,10 @@ export function Select({
             {options.map((option) => (
               <Pressable
                 key={option.value}
+                accessible
                 accessibilityRole="button"
                 accessibilityLabel={option.label}
+                accessibilityState={{ selected: option.value === value }}
                 onPress={() => {
                   onChange(option.value)
                   setOpen(false)
@@ -268,7 +306,7 @@ export function Select({
               </Pressable>
             ))}
           </View>
-        </Pressable>
+        </View>
       </Modal>
     </View>
   )
@@ -390,7 +428,7 @@ export function ListItem({
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={accessibilityLabel || title}
+      accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       style={[
         styles.listItem,
@@ -414,7 +452,10 @@ export function Avatar({ label, size = 'md' }: AvatarProps) {
   const dimension = { sm: 32, md: 40, lg: 56 }[size]
   return (
     <View
-      accessibilityLabel={label}
+      accessible={false}
+      aria-hidden
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
       style={[
         styles.avatar,
         {

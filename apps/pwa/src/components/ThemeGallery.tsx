@@ -1,4 +1,3 @@
-import { useEffect, type CSSProperties } from 'react'
 import { APP_NAME } from '@superapp/domain'
 import type { ColorTokens } from '@superapp/design-tokens'
 import { useTheme } from '@superapp/theme'
@@ -34,51 +33,8 @@ const colorEntries: Array<[keyof Omit<ColorTokens, 'nav'>, string]> = [
 export function ThemeGallery() {
   const { resolvedMode, tokens } = useTheme()
 
-  useEffect(() => {
-    document.documentElement.style.colorScheme = resolvedMode
-    document.documentElement.dataset.theme = resolvedMode
-  }, [resolvedMode])
-
-  const appStyle = {
-    '--color-background': tokens.color.background,
-    '--color-surface': tokens.color.surface,
-    '--color-surface-elevated': tokens.color.surfaceElevated,
-    '--color-surface-muted': tokens.color.surfaceMuted,
-    '--color-text-primary': tokens.color.textPrimary,
-    '--color-text-secondary': tokens.color.textSecondary,
-    '--color-text-tertiary': tokens.color.textTertiary,
-    '--color-border': tokens.color.border,
-    '--color-border-strong': tokens.color.borderStrong,
-    '--color-primary': tokens.color.primary,
-    '--color-on-primary': tokens.color.onPrimary,
-    '--color-success': tokens.color.success,
-    '--color-warning': tokens.color.warning,
-    '--color-danger': tokens.color.danger,
-    '--color-info': tokens.color.info,
-    '--color-skeleton': tokens.color.skeleton,
-    '--font-display-size': `${tokens.typography.display.fontSize}px`,
-    '--font-display-line': `${tokens.typography.display.lineHeight}px`,
-    '--font-title-size': `${tokens.typography.title.fontSize}px`,
-    '--font-title-line': `${tokens.typography.title.lineHeight}px`,
-    '--font-body-size': `${tokens.typography.body.fontSize}px`,
-    '--font-body-line': `${tokens.typography.body.lineHeight}px`,
-    '--font-caption-size': `${tokens.typography.caption.fontSize}px`,
-    '--font-caption-line': `${tokens.typography.caption.lineHeight}px`,
-    '--space-xs': `${tokens.spacing.xs}px`,
-    '--space-sm': `${tokens.spacing.sm}px`,
-    '--space-md': `${tokens.spacing.md}px`,
-    '--space-lg': `${tokens.spacing.lg}px`,
-    '--space-xl': `${tokens.spacing.xl}px`,
-    '--space-xxl': `${tokens.spacing.xxl}px`,
-    '--radius-sm': `${tokens.radius.sm}px`,
-    '--radius-md': `${tokens.radius.md}px`,
-    '--radius-lg': `${tokens.radius.lg}px`,
-    '--radius-xl': `${tokens.radius.xl}px`,
-    '--radius-full': `${tokens.radius.full}px`,
-  } as CSSProperties
-
   return (
-    <main className="theme-app" style={appStyle} dir="rtl">
+    <main className="theme-app" dir="rtl">
       <div className="theme-gallery" data-testid="theme-gallery">
         <header className="gallery-header">
           <h1>{APP_NAME}</h1>

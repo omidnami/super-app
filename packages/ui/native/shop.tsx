@@ -62,7 +62,7 @@ export function InventoryBadge({ quantity }: { quantity: number }) {
 export function OrderCard({ order, onPress }: { order: Order; onPress: () => void }) {
   const { tokens } = useTheme()
   return (
-    <Card onPress={onPress} accessibilityLabel={`جزئیات سفارش ${order.code}`}>
+    <Card onPress={onPress}>
       <View style={styles.rowBetween}>
         <Text style={{ ...tokens.typography.title, color: tokens.color.textPrimary }}>
           {order.code}
@@ -86,7 +86,7 @@ export function OrderCard({ order, onPress }: { order: Order; onPress: () => voi
 export function ProductCard({ product, onPress }: { product: Product; onPress: () => void }) {
   const { tokens } = useTheme()
   return (
-    <Card onPress={onPress} accessibilityLabel={`جزئیات محصول ${product.title}`}>
+    <Card onPress={onPress}>
       <View style={styles.rowBetween}>
         <Text
           numberOfLines={2}

@@ -11,11 +11,16 @@ import orderFixtures from '../mocks/fixtures/orders.json'
 import productFixtures from '../mocks/fixtures/products.json'
 import dashboardFixture from '../mocks/fixtures/shop-dashboard.json'
 import { PlanetApiError } from './media'
+import {
+  fetchWithPlanetTransport,
+  normalizePlanetBaseUrl,
+  normalizeRequestTimeout,
+  throwIfAborted,
+  type PlanetRequestContext,
+  type PlanetTransportOptions,
+} from './transport'
 
-export interface ShopRequestContext {
-  accessToken?: string
-  signal?: AbortSignal
-}
+export type ShopRequestContext = PlanetRequestContext
 
 export interface ShopApi {
   dashboard(context?: ShopRequestContext): Promise<ShopDashboard>
@@ -25,7 +30,7 @@ export interface ShopApi {
   getProduct(id: string, context?: ShopRequestContext): Promise<Product | null>
 }
 
-export interface PlanetShopApiOptions {
+export interface PlanetShopApiOptions extends PlanetTransportOptions {
   baseUrl: string
   getAccessToken?: () => string | null | undefined | Promise<string | null | undefined>
   fetch?: typeof fetch
@@ -44,14 +49,6 @@ const ORDER_STATUSES: Order['status'][] = [
 ]
 const PAYMENT_STATUSES: Order['payment_status'][] = ['pending', 'paid', 'failed', 'refunded']
 const PRODUCT_STATUSES: Product['status'][] = ['active', 'draft', 'archived']
-
-function throwIfAborted(signal?: AbortSignal) {
-  if (!signal?.aborted) return
-  if (signal.reason !== undefined) throw signal.reason
-  const error = new Error('The operation was aborted.')
-  error.name = 'AbortError'
-  throw error
-}
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
@@ -249,8 +246,12 @@ export function createPlanetShopApi({
   baseUrl,
   getAccessToken,
   fetch: fetchImpl = globalThis.fetch,
+  requestTimeoutMs,
+  allowLocalHttp,
+  onAuthError,
 }: PlanetShopApiOptions): ShopApi {
-  const root = baseUrl.replace(/\/$/, '')
+  const root = normalizePlanetBaseUrl(baseUrl, { allowLocalHttp })
+  const timeoutMs = normalizeRequestTimeout(requestTimeoutMs)
 
   async function request<T>(
     path: string,
@@ -267,20 +268,34 @@ export function createPlanetShopApi({
     throwIfAborted(context.signal)
     const headers = new Headers({ Accept: 'application/json' })
     if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
-    const response = await fetchImpl(url, { method: 'GET', headers, signal: context.signal })
-    if (!response.ok) throw new PlanetApiError('دریافت داده فروشگاه ناموفق بود.', response.status)
-    let payload: unknown
-    try {
-      payload = await response.json()
-    } catch {
-      throw new PlanetApiError('پاسخ Planet معتبر نیست.', response.status)
-    }
-    if (!isRecord(payload) || payload.status !== true || !('data' in payload)) {
-      throw new PlanetApiError('پاسخ Planet معتبر نیست.', response.status)
-    }
-    if (!validate(payload.data))
-      throw new PlanetApiError('داده فروشگاه معتبر نیست.', response.status)
-    return payload.data
+    return fetchWithPlanetTransport(
+      url,
+      { method: 'GET', headers },
+      {
+        fetchImpl,
+        context,
+        timeoutMs,
+        onAuthError,
+        errorMessage: 'دریافت داده فروشگاه ناموفق بود.',
+        consumeResponse: async (response, signal) => {
+          let payload: unknown
+          try {
+            payload = await response.json()
+          } catch (error) {
+            throwIfAborted(signal)
+            if (error instanceof Error && error.name === 'AbortError') throw error
+            throw new PlanetApiError('پاسخ Planet معتبر نیست.', response.status)
+          }
+          throwIfAborted(signal)
+          if (!isRecord(payload) || payload.status !== true || !('data' in payload)) {
+            throw new PlanetApiError('پاسخ Planet معتبر نیست.', response.status)
+          }
+          if (!validate(payload.data))
+            throw new PlanetApiError('داده فروشگاه معتبر نیست.', response.status)
+          return payload.data
+        },
+      },
+    )
   }
 
   return {
@@ -316,9 +331,12 @@ export function createPlanetShopApi({
   }
 }
 
-export function createConfiguredShopApi(baseUrl?: string): ShopApi {
+export function createConfiguredShopApi(
+  baseUrl?: string,
+  options: PlanetTransportOptions = {},
+): ShopApi {
   const normalizedBaseUrl = baseUrl?.trim()
   return normalizedBaseUrl
-    ? createPlanetShopApi({ baseUrl: normalizedBaseUrl })
+    ? createPlanetShopApi({ baseUrl: normalizedBaseUrl, ...options })
     : createMockShopApi()
 }

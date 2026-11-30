@@ -24,7 +24,7 @@ export function useConversationActions({
   conversation,
   accessToken,
   permissions = [],
-  operatorLevel = 'level_3',
+  operatorLevel,
   onConversationChange,
 }: UseConversationActionsOptions): UseConversationActionsResult {
   const [current, setCurrent] = useState(conversation)
@@ -34,19 +34,48 @@ export function useConversationActions({
   const currentRef = useRef(conversation)
   const callbackRef = useRef(onConversationChange)
   const savingRef = useRef(false)
+  const generationRef = useRef(0)
+  const actionControllerRef = useRef<AbortController | null>(null)
+  const scopeKey = JSON.stringify([conversation.id, conversation.project_id, accessToken ?? null])
+  const scopeKeyRef = useRef(scopeKey)
 
   useEffect(() => {
+    const scopeChanged = scopeKeyRef.current !== scopeKey
+    scopeKeyRef.current = scopeKey
     currentRef.current = conversation
     // The server conversation prop is authoritative after an external refresh.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setCurrent(conversation)
-  }, [conversation])
+
+    if (scopeChanged) {
+      generationRef.current += 1
+      actionControllerRef.current?.abort()
+      actionControllerRef.current = null
+      savingRef.current = false
+      // A response for the previous owner or conversation must not affect this scope.
+      setActiveAction(null)
+      setActionStatus('idle')
+      setError(null)
+    }
+  }, [conversation, scopeKey])
 
   useEffect(() => {
     callbackRef.current = onConversationChange
   }, [onConversationChange])
 
-  const levelAllowed = LEVEL_RANK[conversation.support_level] <= LEVEL_RANK[operatorLevel]
+  useEffect(
+    () => () => {
+      generationRef.current += 1
+      actionControllerRef.current?.abort()
+      actionControllerRef.current = null
+      savingRef.current = false
+    },
+    [],
+  )
+
+  const levelAllowed =
+    operatorLevel !== undefined &&
+    LEVEL_RANK[conversation.support_level] <= LEVEL_RANK[operatorLevel]
   const canAssign =
     levelAllowed && permissions.includes('chat.assign') && current.status !== 'closed'
   const canEscalate =
@@ -60,11 +89,19 @@ export function useConversationActions({
     async (
       action: ConversationAction,
       optimistic: Conversation,
-      request: () => Promise<Conversation>,
+      request: (signal: AbortSignal) => Promise<Conversation>,
     ): Promise<boolean> => {
       if (savingRef.current) return false
       savingRef.current = true
+      const generation = generationRef.current
+      const requestScope = scopeKeyRef.current
+      const controller = new AbortController()
+      actionControllerRef.current = controller
       const previous = currentRef.current
+      const isStale = () =>
+        generation !== generationRef.current ||
+        requestScope !== scopeKeyRef.current ||
+        controller.signal.aborted
       setActiveAction(action)
       setActionStatus('saving')
       setError(null)
@@ -73,13 +110,21 @@ export function useConversationActions({
       callbackRef.current?.(optimistic)
 
       try {
-        const serverConversation = await request()
+        const serverConversation = await request(controller.signal)
+        if (isStale()) return false
+        if (
+          serverConversation.id !== previous.id ||
+          serverConversation.project_id !== previous.project_id
+        ) {
+          throw new Error('پاسخ عملیات به گفتگوی فعلی تعلق ندارد.')
+        }
         currentRef.current = serverConversation
         setCurrent(serverConversation)
         callbackRef.current?.(serverConversation)
         setActionStatus('success')
         return true
       } catch (caught) {
+        if (isStale()) return false
         currentRef.current = previous
         setCurrent(previous)
         callbackRef.current?.(previous)
@@ -87,8 +132,16 @@ export function useConversationActions({
         setActionStatus('error')
         if (caught instanceof PlanetApiError && caught.status === 409 && api.get) {
           try {
-            const refreshed = await api.get(previous.id, { accessToken })
-            if (refreshed) {
+            const refreshed = await api.get(previous.id, {
+              accessToken,
+              signal: controller.signal,
+            })
+            if (
+              !isStale() &&
+              refreshed &&
+              refreshed.id === previous.id &&
+              refreshed.project_id === previous.project_id
+            ) {
               currentRef.current = refreshed
               setCurrent(refreshed)
               callbackRef.current?.(refreshed)
@@ -99,8 +152,11 @@ export function useConversationActions({
         }
         return false
       } finally {
-        savingRef.current = false
-        setActiveAction(null)
+        if (actionControllerRef.current === controller) {
+          actionControllerRef.current = null
+          savingRef.current = false
+          setActiveAction(null)
+        }
       }
     },
     [accessToken, api],
@@ -128,8 +184,8 @@ export function useConversationActions({
         status: 'assigned',
         updated_at: new Date().toISOString(),
       }
-      return execute('assign', optimistic, () =>
-        api.assign!(previous.id, { operator_id: operatorId }, { accessToken }),
+      return execute('assign', optimistic, (signal) =>
+        api.assign!(previous.id, { operator_id: operatorId }, { accessToken, signal }),
       )
     },
     [accessToken, api, canAssign, execute],
@@ -154,8 +210,8 @@ export function useConversationActions({
         status: 'escalated',
         updated_at: new Date().toISOString(),
       }
-      return execute('escalate', optimistic, () =>
-        api.escalate!(previous.id, { support_level: level, reason }, { accessToken }),
+      return execute('escalate', optimistic, (signal) =>
+        api.escalate!(previous.id, { support_level: level, reason }, { accessToken, signal }),
       )
     },
     [accessToken, api, canEscalate, execute],
@@ -179,8 +235,8 @@ export function useConversationActions({
         status: nextStatus,
         updated_at: new Date().toISOString(),
       }
-      return execute('status', optimistic, () =>
-        api.updateStatus!(previous.id, { status: nextStatus }, { accessToken }),
+      return execute('status', optimistic, (signal) =>
+        api.updateStatus!(previous.id, { status: nextStatus }, { accessToken, signal }),
       )
     },
     [accessToken, api, canChangeStatus, execute],

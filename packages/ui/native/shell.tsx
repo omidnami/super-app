@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useEffect, useRef } from 'react'
+import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useTheme } from '@superapp/theme'
 import { DEFAULT_NAVIGATION_ITEMS, moduleColor, moduleOnColor } from '../src/module'
 import type {
@@ -32,7 +33,10 @@ export function Screen({ children, scroll = false, accessibilityLabel }: ScreenP
 export function Header({ title, subtitle, leading, trailing }: HeaderProps) {
   const { tokens } = useTheme()
   return (
-    <View style={[styles.header, { borderBottomColor: tokens.color.border }]}>
+    <View
+      accessibilityRole="header"
+      style={[styles.header, { borderBottomColor: tokens.color.border }]}
+    >
       {leading}
       <View style={styles.headerContent}>
         <Text style={[styles.headerTitle, { color: tokens.color.textPrimary }]}>{title}</Text>
@@ -52,7 +56,7 @@ export function MiniAppHeader({ module, title, subtitle, trailing }: MiniAppHead
   const color = moduleColor(tokens, module)
   const onColor = moduleOnColor(tokens, module)
   return (
-    <View style={[styles.miniHeader, { backgroundColor: color }]}>
+    <View accessibilityRole="header" style={[styles.miniHeader, { backgroundColor: color }]}>
       <View style={styles.headerContent}>
         <Text style={[styles.headerTitle, { color: onColor }]}>{title}</Text>
         {subtitle ? (
@@ -72,6 +76,8 @@ export function MobileNavigation({
   const { tokens } = useTheme()
   return (
     <View
+      role="navigation"
+      accessibilityLabel="ناوبری اصلی"
       style={[
         styles.bottomNav,
         { backgroundColor: tokens.color.surface, borderTopColor: tokens.color.border },
@@ -103,7 +109,12 @@ export function MobileNavigation({
                 {item.label.slice(0, 1)}
               </Text>
             </View>
-            <Text style={{ color: selected ? color : tokens.color.textTertiary, fontSize: 11 }}>
+            <Text
+              style={{
+                color: selected ? tokens.color.textPrimary : tokens.color.textTertiary,
+                fontSize: 11,
+              }}
+            >
               {item.label}
             </Text>
           </Pressable>
@@ -122,6 +133,8 @@ export function DesktopSidebar({
   const { tokens } = useTheme()
   return (
     <View
+      role="navigation"
+      accessibilityLabel="ناوبری جانبی"
       style={[
         styles.sidebar,
         { backgroundColor: tokens.color.surface, borderLeftColor: tokens.color.border },
@@ -169,6 +182,16 @@ export function MiniAppShell({
   trailing,
 }: MiniAppShellProps) {
   const { tokens } = useTheme()
+  const previousScreen = useRef({ module, title, subtitle })
+
+  useEffect(() => {
+    const previous = previousScreen.current
+    if (previous.module === module && previous.title === title && previous.subtitle === subtitle)
+      return
+    previousScreen.current = { module, title, subtitle }
+    AccessibilityInfo.announceForAccessibility(subtitle ? `${title}. ${subtitle}` : title)
+  }, [module, subtitle, title])
+
   return (
     <View style={[styles.shell, { backgroundColor: tokens.color.background }]}>
       <View style={styles.shellRow}>

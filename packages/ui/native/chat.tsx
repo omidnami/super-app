@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  AccessibilityInfo,
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -146,6 +149,8 @@ export function MessageComposer({
 }) {
   const { tokens } = useTheme()
   const tooLong = value.length > 4000
+  const lengthError = 'حداکثر ۴۰۰۰ کاراکتر مجاز است.'
+  const sendDisabled = disabled || sending || (!allowEmpty && !value.trim()) || tooLong
 
   return (
     <View style={[styles.composer, { borderTopColor: tokens.color.border }]}>
@@ -153,6 +158,7 @@ export function MessageComposer({
         <EmojiButton onSelect={(emoji) => onChangeText(`${value}${emoji}`)} />
         <TextInput
           accessibilityLabel="متن پیام"
+          accessibilityHint={tooLong ? lengthError : undefined}
           value={value}
           onChangeText={onChangeText}
           placeholder="پیام خود را بنویسید..."
@@ -170,16 +176,39 @@ export function MessageComposer({
             },
           ]}
         />
-        <Button
-          label="ارسال"
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="ارسال"
+          accessibilityState={{ disabled: sendDisabled || sending, busy: sending }}
+          disabled={sendDisabled || sending}
           onPress={onSend}
-          loading={sending}
-          disabled={disabled || sending || (!allowEmpty && !value.trim()) || tooLong}
-        />
+          style={[
+            styles.sendButton,
+            {
+              backgroundColor: tokens.color.primary,
+              borderRadius: tokens.radius.md,
+              opacity: disabled ? 0.5 : 1,
+            },
+          ]}
+        >
+          {sending ? (
+            <ActivityIndicator
+              size="small"
+              color={tokens.color.onPrimary}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
+          ) : null}
+          <Text style={[styles.sendButtonText, { color: tokens.color.onPrimary }]}>ارسال</Text>
+        </Pressable>
       </View>
       {tooLong ? (
-        <Text style={{ ...tokens.typography.caption, color: tokens.color.danger }}>
-          حداکثر ۴۰۰۰ کاراکتر مجاز است.
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={{ ...tokens.typography.caption, color: tokens.color.danger }}
+        >
+          {lengthError}
         </Text>
       ) : value.length > 3500 ? (
         <Text style={{ ...tokens.typography.caption, color: tokens.color.textTertiary }}>
@@ -206,15 +235,23 @@ export function ChatBubble({
   const { tokens } = useTheme()
   const own = message.sender === 'operator'
   const contentLabel = message.text || message.attachment?.file_name || 'پیام'
+  const hasMediaControls = Boolean(message.attachment && media)
   const time = new Intl.DateTimeFormat('fa-IR', {
     hour: '2-digit',
     minute: '2-digit',
   }).format(new Date(message.sent_at))
+  const bubbleLabel = `${own ? 'شما' : 'مشتری'}: ${contentLabel}، ${time}${
+    own ? `، ${statusLabels[message.delivery_status]}` : ''
+  }`
 
   return (
     <View
-      accessible
-      accessibilityLabel={`${own ? 'شما' : 'مشتری'}: ${contentLabel}`}
+      {...(hasMediaControls
+        ? {}
+        : {
+            accessible: true,
+            accessibilityLabel: bubbleLabel,
+          })}
       style={[
         styles.bubble,
         {
@@ -261,7 +298,12 @@ export function ChatBubble({
 
 function LoadingMessages() {
   return (
-    <View style={{ gap: 12 }} accessibilityLabel="در حال بارگذاری پیام‌ها">
+    <View
+      accessible
+      accessibilityLabel="در حال بارگذاری پیام‌ها"
+      accessibilityState={{ busy: true }}
+      style={{ gap: 12 }}
+    >
       {[0, 1, 2].map((item) => (
         <Skeleton key={item} width={item % 2 ? '70%' : '85%'} height={52} rounded={16} />
       ))}
@@ -328,11 +370,33 @@ export function ChatScreen({
     resetUpload()
   }
   const scrollRef = useRef<ScrollViewInstance>(null)
+  const nearBottomRef = useRef(true)
+  const [reduceMotion, setReduceMotion] = useState<boolean | null>(null)
   const mediaCacheKey = createMediaCacheKey(ownerId, operatorId, conversation.id)
 
   useEffect(() => {
-    scrollRef.current?.scrollToEnd({ animated: true })
-  }, [chat.messages.length, chat.isSending])
+    let active = true
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (active) setReduceMotion(enabled)
+      })
+      .catch(() => undefined)
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', (enabled) => {
+      if (active) setReduceMotion(enabled)
+    })
+    return () => {
+      active = false
+      subscription.remove()
+    }
+  }, [])
+
+  useEffect(() => {
+    nearBottomRef.current = true
+  }, [conversation.id, ownerId])
+
+  useEffect(() => {
+    if (nearBottomRef.current) scrollRef.current?.scrollToEnd({ animated: reduceMotion === false })
+  }, [chat.messages.length, chat.isSending, reduceMotion])
 
   useEffect(() => {
     if (!sendingMutationId || chat.lastDeliveredMutationId !== sendingMutationId) return
@@ -407,9 +471,22 @@ export function ChatScreen({
 
       <ScrollView
         ref={scrollRef}
+        accessibilityRole="log"
         accessibilityLabel="تاریخچه پیام‌ها"
+        accessibilityState={{ busy: chat.status === 'loading' }}
         contentContainerStyle={styles.messages}
         keyboardShouldPersistTaps="handled"
+        onScroll={(event) => {
+          const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent
+          const threshold = Math.max(96, layoutMeasurement.height * 0.2)
+          nearBottomRef.current =
+            contentOffset.y + layoutMeasurement.height >= contentSize.height - threshold
+        }}
+        onContentSizeChange={() => {
+          if (nearBottomRef.current) {
+            scrollRef.current?.scrollToEnd({ animated: reduceMotion === false })
+          }
+        }}
       >
         <OfflineBanner visible={chat.dataSource === 'cache'} onRetry={() => void chat.retry()} />
         {chat.hasMore ? (
@@ -475,7 +552,6 @@ export function ChatScreen({
         {pendingFile ? (
           <View style={[styles.pendingFile, { borderColor: tokens.color.border }]}>
             <Text
-              numberOfLines={1}
               style={{ ...tokens.typography.caption, color: tokens.color.textSecondary, flex: 1 }}
             >
               {pendingFile.name} · {formatFileSize(pendingFile.size)}
@@ -563,7 +639,7 @@ const styles = StyleSheet.create({
   headerContent: { flex: 1, gap: 2 },
   messages: { padding: 16, gap: 10, paddingBottom: 24 },
   composer: { padding: 10, borderTopWidth: StyleSheet.hairlineWidth },
-  composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  composerRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 8 },
   input: {
     flex: 1,
     minHeight: 44,
@@ -574,6 +650,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlignVertical: 'top',
   },
+  sendButton: {
+    height: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderWidth: 1,
+    paddingHorizontal: 18,
+  },
+  sendButtonText: { fontWeight: '700', textAlign: 'center' },
   emojiRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   mediaControls: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pendingFile: {
@@ -585,5 +671,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   bubble: { maxWidth: '85%', padding: 12, gap: 6 },
-  bubbleMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 },
+  bubbleMeta: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 8,
+  },
 })

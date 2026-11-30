@@ -293,7 +293,9 @@ describe('Planet media adapter', () => {
       'https://planet.example/api/v1/chat/attachments?conversation_id=conv+%2F1',
     )
     expect(init?.method).toBe('POST')
-    expect(init?.signal).toBe(controller.signal)
+    expect(init?.signal).toBeInstanceOf(AbortSignal)
+    expect(init?.signal).not.toBe(controller.signal)
+    expect(init?.cache).toBe('no-store')
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer explicit_token')
     expect(new Headers(init?.headers).get('Content-Type')).toBe('application/json')
     expect(JSON.parse(String(init?.body))).toEqual(uploadRequest)
@@ -318,6 +320,7 @@ describe('Planet media adapter', () => {
     expect(await uploaded.text()).toBe('file-bytes')
     expect(form.get('kind')).toBe('photo')
     expect(new Headers(init?.headers).get('Content-Type')).toBeNull()
+    expect(init?.cache).toBe('no-store')
   })
 
   it('rejects empty conversation scopes for uploads and reads', async () => {
@@ -362,7 +365,9 @@ describe('Planet media adapter', () => {
       'https://planet.example/api/v1/chat/attachments/att%20%2F1?conversation_id=conv_1',
     )
     expect(init?.method).toBeUndefined()
-    expect(init?.signal).toBe(controller.signal)
+    expect(init?.signal).toBeInstanceOf(AbortSignal)
+    expect(init?.signal).not.toBe(controller.signal)
+    expect(init?.cache).toBe('no-store')
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer metadata_token')
   })
 
@@ -395,7 +400,9 @@ describe('Planet media adapter', () => {
     expect(String(input)).toBe(
       'https://planet.example/api/v1/chat/attachments/att_1/content?conversation_id=conv_1',
     )
-    expect(init?.signal).toBe(controller.signal)
+    expect(init?.signal).toBeInstanceOf(AbortSignal)
+    expect(init?.signal).not.toBe(controller.signal)
+    expect(init?.cache).toBe('no-store')
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer content_token')
   })
 
@@ -418,6 +425,7 @@ describe('Planet media adapter', () => {
     expect(result.blob?.size).toBe(7)
     expect(result.blob?.type).toBe('image/png')
     expect(fetchImpl).toHaveBeenCalledTimes(2)
+    for (const [, init] of fetchImpl.mock.calls) expect(init?.cache).toBe('no-store')
   })
 
   it('surfaces HTTP and invalid payload failures as PlanetApiError', async () => {
@@ -459,9 +467,12 @@ describe('Planet media adapter', () => {
       signal: controller.signal,
     })
 
-    expect(fetchImpl.mock.calls[0]?.[1]?.signal).toBe(controller.signal)
+    const requestSignal = fetchImpl.mock.calls[0]?.[1]?.signal
+    expect(requestSignal).toBeInstanceOf(AbortSignal)
+    expect(requestSignal).not.toBe(controller.signal)
     controller.abort()
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+    expect(requestSignal?.aborted).toBe(true)
   })
 
   it('exposes the real media adapter from Planet conversation factory', async () => {

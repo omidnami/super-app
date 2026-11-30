@@ -40,11 +40,11 @@
 ### وضعیت کلی
 
 - کل استپ‌ها: **۲۲**
-- تمام‌شده: **۱۶**
-- در حال اجرا: **۰**
+- تمام‌شده: **۱۷**
+- در حال اجرا: **۱**
 - مسدود فعال: **۰**
-- باقی‌مانده: **۶**
-- درصد پیشرفت: **۷۲٫۷٪**
+- باقی‌مانده: **۴**
+- درصد پیشرفت: **۷۷٫۳٪**
 - Blockerهای ثبت‌شده: **۱۰**
 - Blockerهای باز: **۶**
 - Blockerهای Resolved: **۱**
@@ -79,8 +79,8 @@
 | STEP-13 | ماژول فروشگاه فقط‌خواندنی | STEP-03 + STEP-04 + STEP-07 | Business | ۱–۲ روز | [x] |
 | STEP-14 | ماژول حسابداری فقط‌خواندنی | STEP-03 + STEP-04 + STEP-07 | Business | ۱–۲ روز | [x] |
 | STEP-15 | CRM کاملاً محلی | STEP-03 + STEP-04 | CRM | ۱–۲ روز | [x] |
-| STEP-16 | PWA آنلاین | STEP-04 + STEP-05 + APIها | PWA | ۱–۲ روز | [ ] |
-| STEP-17 | Hardening امنیت، عملکرد و دسترس‌پذیری | همه ماژول‌ها | QA | ۱–۲ روز | [ ] |
+| STEP-16 | PWA آنلاین | STEP-04 + STEP-05 + APIها | PWA | ۱–۲ روز | [x] |
+| STEP-17 | Hardening امنیت، عملکرد و دسترس‌پذیری | همه ماژول‌ها | QA | ۱–۲ روز | [~] |
 | STEP-18 | E2E، Release Checklist و خروجی نهایی | STEP-17 | Release | ۱–۲ روز | [ ] |
 
 زمان‌ها تقریبی‌اند و شامل زمان انتظار تیم Backend نیستند. با اجرای موازی مسیرهای Backend، UI، CRM و Business، زمان کل می‌تواند به طور محسوسی کمتر شود.
@@ -838,7 +838,7 @@ STEP-03 → STEP-04 → STEP-05 → STEP-16
 **وابستگی:** STEP-04 + STEP-05 + APIهای لازم
 **خروجی:** PWA قابل‌نصب و آنلاین با رابط مشترک
 
-- [ ] **STEP-16 تمام شد**
+- [x] **STEP-16 تمام شد**
 
 ### پرامپت اجرا
 
@@ -873,7 +873,7 @@ STEP-03 → STEP-04 → STEP-05 → STEP-16
 **وابستگی:** همه ماژول‌ها
 **خروجی:** گزارش QA و رفع مشکلات Release Blocker
 
-- [ ] **STEP-17 تمام شد**
+- [~] **STEP-17 در حال اجرا**
 
 ### پرامپت اجرا
 
@@ -984,6 +984,7 @@ Blockerها:
 | 2026-11-26 | STEP-13 | Done | lint، typecheck، format:check و ۱۹۳ تست (۱۱ Package + ۱۷۴ PWA + ۸ Mobile) پاس شد | PWA و Expo Export Android/iOS موفق | داشبورد، سفارش‌ها و محصولات فقط‌خواندنی، APIهای Planet، Cache آفلاین موبایل، Search/Filter/Pagination آنلاین و آفلاین، جزئیات، Stale Data، ابطال درخواست با تغییر Scope و پاک‌سازی Cache هنگام Logout آماده‌اند؛ مستند در `docs/shop.md`؛ استپ بعدی STEP-14 |
 | 2026-11-27 | STEP-14 | Done | lint، typecheck، format:check و ۲۶۵ تست (۱۵ Package + ۲۲۵ PWA + ۲۵ Mobile) پاس شد | PWA و Expo Export Android/iOS موفق | داشبورد، اسناد، جزئیات، تراکنش‌ها و گزارش تجمیعی فقط‌خواندنی، APIهای Planet، فیلتر بازه زمانی/نوع/وضعیت، Cache آفلاین AES-256-GCM با کلید SecureStore و Retention ۳۰ روزه، Stale Data و پاک‌سازی Cache/کلید هنگام Logout آماده‌اند؛ مستند در `docs/accounting.md`؛ استپ بعدی STEP-15 |
 | 2026-11-28 | STEP-15 | Done | lint، typecheck، format:check و ۳۰۹ تست (۱۵ Package + ۲۵۵ PWA + ۳۹ Mobile) پاس شد | PWA و Expo Export Android/iOS موفق | CRUD محلی مخاطب/برچسب/یادداشت/کار/تعامل، Search/Filter، ایزوله‌سازی مالک، قفل PIN با PBKDF2 و SecureStore، Backup/Import AES-256-GCM و دسترسی CRM بدون Auth/Network آماده‌اند؛ مستند در `docs/crm.md`؛ استپ بعدی STEP-16 |
+| 2026-11-28 | STEP-16 | Done | lint، typecheck، format:check و ۴۱۴ تست (۱۵ Package + ۳۶۰ PWA + ۳۹ Mobile) پاس شد؛ Verify واقعی Chrome در Desktop/Tablet/Mobile و Reload آفلاین موفق | PWA و Expo Export Android/iOS موفق | PWA نصب‌پذیر با Manifest/آیکن/Splash، Static Shell Cache شامل Assetهای Build، عدم Cache دادهٔ کسب‌وکار و HTTP no-store، Auth/Ticket حافظه‌ای، Hub واقعی قابل‌تنظیم با Mock Fallback، تم سراسری و Navigation Responsive آماده‌اند؛ مستند در `docs/pwa.md`؛ استپ بعدی STEP-17 |
 
 ---
 
@@ -1025,7 +1026,7 @@ Blockerها:
 - [x] فروشگاه فقط‌خواندنی آماده است.
 - [x] حسابداری فقط‌خواندنی آماده است.
 - [x] CRM محلی آماده است.
-- [ ] PWA آنلاین آماده است.
+- [x] PWA آنلاین آماده است.
 - [ ] Hardening انجام شده است.
 - [ ] E2E و Release انجام شده است.
 
@@ -1065,3 +1066,4 @@ Blockerها:
 | 1.27 | 2026-11-26 | تکمیل STEP-13، افزودن داشبورد و لیست/جزئیات فقط‌خواندنی فروشگاه با Cache آفلاین |
 | 1.28 | 2026-11-27 | تکمیل STEP-14، افزودن حسابداری فقط‌خواندنی، گزارش تجمیعی و Cache مالی رمزنگاری‌شده با Retention محدود |
 | 1.29 | 2026-11-28 | تکمیل STEP-15، افزودن CRM کاملاً محلی، قفل PIN، Backup/Import رمزنگاری‌شده، ایزوله‌سازی مالک و ۳۰۹ تست موفق |
+| 1.30 | 2026-11-28 | تکمیل STEP-16، PWA نصب‌پذیر، Cache محدود Static Shell، Session/Ticket حافظه‌ای، Hub واقعی قابل‌تنظیم، تم سراسری و ۴۱۴ تست موفق |

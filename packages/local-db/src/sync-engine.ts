@@ -1,6 +1,7 @@
 import type { CanonicalMessage, Conversation, SyncChange } from '@superapp/chat-contracts'
 import type { LocalDatabase } from './database'
 import type { PayloadCipher } from './payload-cipher'
+import type { AccountingSearchEncoder } from './repositories'
 import {
   AccountingRepository,
   ConversationRepository,
@@ -19,6 +20,7 @@ export interface ApplySyncResult {
 export interface SyncEngineOptions {
   accountingCipher?: PayloadCipher
   accountingRetentionDays?: number
+  accountingSearchEncoder?: AccountingSearchEncoder
 }
 
 export class SyncEngine {
@@ -40,6 +42,7 @@ export class SyncEngine {
     this.accounting = new AccountingRepository(database, {
       cipher: options.accountingCipher,
       retentionDays: options.accountingRetentionDays,
+      searchEncoder: options.accountingSearchEncoder,
     })
     this.syncState = new SyncStateRepository(database)
   }
@@ -55,44 +58,57 @@ export class SyncEngine {
       const messages = new MessageRepository(transaction)
       const syncState = new SyncStateRepository(transaction)
 
-      for (const change of changes) {
-        if (change.entity === 'conversation') {
-          if (change.op === 'delete') {
-            await conversations.markDeleted(
-              ownerId,
-              change.id,
-              change.deleted_at || change.updated_at,
-              syncedAt,
-              change.version,
-            )
-          } else {
-            if (!change.data) throw new Error(`Conversation ${change.id} has no data`)
-            await conversations.upsert(
-              ownerId,
-              change.data as Conversation,
-              syncedAt,
-              change.version,
-            )
+      for (let index = 0; index < changes.length; ) {
+        const first = changes[index]!
+        let end = index + 1
+        while (end < changes.length) {
+          const next = changes[end]!
+          if (
+            next.entity !== first.entity ||
+            next.op !== first.op ||
+            (first.op === 'upsert' && next.version !== first.version)
+          ) {
+            break
           }
-        } else {
-          if (change.op === 'delete') {
-            await messages.markDeleted(
-              ownerId,
-              change.id,
-              change.deleted_at || change.updated_at,
-              syncedAt,
-              change.version,
-            )
-          } else {
-            if (!change.data) throw new Error(`Message ${change.id} has no data`)
-            await messages.upsert(
-              ownerId,
-              change.data as CanonicalMessage,
-              syncedAt,
-              change.version,
-            )
-          }
+          end += 1
         }
+        const run = changes.slice(index, end)
+        if (first.entity === 'conversation') {
+          if (first.op === 'delete') {
+            await conversations.markDeletedMany(
+              ownerId,
+              run.map((change) => ({
+                id: change.id,
+                deletedAt: change.deleted_at || change.updated_at,
+                syncVersion: change.version,
+              })),
+              syncedAt,
+            )
+          } else {
+            const items = run.map((change) => {
+              if (!change.data) throw new Error(`Conversation ${change.id} has no data`)
+              return change.data as Conversation
+            })
+            await conversations.upsertMany(ownerId, items, syncedAt, first.version)
+          }
+        } else if (first.op === 'delete') {
+          await messages.markDeletedMany(
+            ownerId,
+            run.map((change) => ({
+              id: change.id,
+              deletedAt: change.deleted_at || change.updated_at,
+              syncVersion: change.version,
+            })),
+            syncedAt,
+          )
+        } else {
+          const items = run.map((change) => {
+            if (!change.data) throw new Error(`Message ${change.id} has no data`)
+            return change.data as CanonicalMessage
+          })
+          await messages.upsertMany(ownerId, items, syncedAt, first.version)
+        }
+        index = end
       }
 
       await syncState.upsert(ownerId, 'chat', {
@@ -117,8 +133,8 @@ export class SyncEngine {
       const productsRepository = new ProductRepository(transaction)
       const syncState = new SyncStateRepository(transaction)
 
-      for (const order of orders) await ordersRepository.upsert(ownerId, order, syncedAt)
-      for (const product of products) await productsRepository.upsert(ownerId, product, syncedAt)
+      await ordersRepository.upsertMany(ownerId, orders, syncedAt)
+      await productsRepository.upsertMany(ownerId, products, syncedAt)
 
       await syncState.upsert(ownerId, 'shop', {
         cursor: nextCursor,
@@ -139,12 +155,12 @@ export class SyncEngine {
       const accountingRepository = new AccountingRepository(transaction, {
         cipher: this.options.accountingCipher,
         retentionDays: this.options.accountingRetentionDays,
+        searchEncoder: this.options.accountingSearchEncoder,
       })
       const syncState = new SyncStateRepository(transaction)
 
       await accountingRepository.purgeExpired(ownerId)
-      for (const document of documents)
-        await accountingRepository.upsert(ownerId, document, syncedAt)
+      await accountingRepository.upsertMany(ownerId, documents, syncedAt)
 
       await syncState.upsert(ownerId, 'accounting', {
         cursor: nextCursor,

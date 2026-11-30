@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="سوپرآپ">
+  <rect width="512" height="512" rx="112" fill="#F97316" />
+  <path d="M120 128h272a40 40 0 0 1 40 40v64a40 40 0 0 1-40 40h-64l-64 72-64-72h-80a40 40 0 0 1-40-40v-64a40 40 0 0 1 40-40Z" fill="#FFFFFF" />
+  <circle cx="176" cy="200" r="16" fill="#F97316" />
+  <circle cx="256" cy="200" r="16" fill="#F97316" />
+  <circle cx="336" cy="200" r="16" fill="#F97316" />
+</svg>

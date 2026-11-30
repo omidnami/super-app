@@ -13,7 +13,7 @@ import type {
 export function EmptyState({ title, description, actionLabel, onAction, icon }: EmptyStateProps) {
   const { tokens } = useTheme()
   return (
-    <div className="ui-empty">
+    <div className="ui-empty" role="status" aria-live="polite" aria-atomic="true">
       {icon}
       <strong style={{ color: tokens.color.textPrimary }}>{title}</strong>
       {description ? <p style={{ color: tokens.color.textTertiary }}>{description}</p> : null}
@@ -46,6 +46,9 @@ export function ErrorState({
   return (
     <div
       className="ui-error"
+      role="alert"
+      aria-live="assertive"
+      aria-atomic="true"
       style={{ borderColor: tokens.color.danger, borderRadius: tokens.radius.lg }}
     >
       <strong style={{ color: tokens.color.danger }}>{title}</strong>
@@ -74,6 +77,7 @@ export function Skeleton({ width = '100%', height = 16, rounded = 8 }: SkeletonP
   return (
     <span
       className="ui-skeleton"
+      aria-hidden="true"
       style={{ width, height, borderRadius: rounded, background: tokens.color.skeleton }}
     />
   )
@@ -83,18 +87,24 @@ export function OfflineBanner({ visible, onRetry }: OfflineBannerProps) {
   const { tokens } = useTheme()
   if (!visible) return null
   return (
-    <button
-      type="button"
+    <div
       className="ui-banner"
-      onClick={onRetry}
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
       style={{
         background: tokens.color.warning,
         color: readableOnColor(tokens.color.warning),
         borderRadius: tokens.radius.md,
       }}
     >
-      آفلاین هستید؛ داده‌های ذخیره‌شده نمایش داده می‌شوند.
-    </button>
+      <span>آفلاین هستید؛ داده‌های ذخیره‌شده نمایش داده می‌شوند.</span>
+      {onRetry ? (
+        <button type="button" className="ui-banner-action" onClick={onRetry}>
+          تلاش دوباره
+        </button>
+      ) : null}
+    </div>
   )
 }
 
@@ -118,14 +128,17 @@ export function SyncStatusBar({ status, lastSyncedAt, onPress }: SyncStatusBarPr
           ? tokens.color.warning
           : tokens.color.info
   return (
-    <button
-      type="button"
+    <div
       className="ui-sync"
-      onClick={onPress}
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      aria-busy={status === 'syncing'}
       style={{ borderColor: tokens.color.border, borderRadius: tokens.radius.md }}
     >
       <span
         className={status === 'syncing' ? 'ui-spinner' : 'ui-dot'}
+        aria-hidden="true"
         style={
           status === 'syncing'
             ? { borderColor: color, borderTopColor: 'transparent' }
@@ -133,7 +146,17 @@ export function SyncStatusBar({ status, lastSyncedAt, onPress }: SyncStatusBarPr
         }
       />
       <span style={{ color: tokens.color.textSecondary }}>{label}</span>
-    </button>
+      {onPress ? (
+        <button
+          type="button"
+          className="ui-sync-action"
+          aria-label="نمایش جزئیات وضعیت سینک"
+          onClick={onPress}
+        >
+          جزئیات
+        </button>
+      ) : null}
+    </div>
   )
 }
 
@@ -146,13 +169,24 @@ export function Toast({ message, tone = 'neutral', onDismiss }: ToastProps) {
         ? tokens.color.success
         : tokens.color.textPrimary
   return (
-    <button
-      type="button"
+    <div
       className="ui-toast"
-      onClick={onDismiss}
+      role={tone === 'error' ? 'alert' : 'status'}
+      aria-live={tone === 'error' ? 'assertive' : 'polite'}
+      aria-atomic="true"
       style={{ background, color: readableOnColor(background), borderRadius: tokens.radius.lg }}
     >
-      {message}
-    </button>
+      <span>{message}</span>
+      {onDismiss ? (
+        <button
+          type="button"
+          className="ui-toast-dismiss"
+          aria-label="بستن پیام"
+          onClick={onDismiss}
+        >
+          <span aria-hidden="true">×</span>
+        </button>
+      ) : null}
+    </div>
   )
 }

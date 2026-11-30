@@ -42,7 +42,7 @@ export function LastMessagePreview({ conversation }: { conversation: Conversatio
 
 export function UnreadBadge({ count }: { count: number }) {
   if (count <= 0) return null
-  return <Badge label={count.toLocaleString('fa-IR')} tone="danger" />
+  return <Badge label={`${count.toLocaleString('fa-IR')} خوانده‌نشده`} tone="danger" />
 }
 
 export function ConversationListItem({
@@ -56,7 +56,7 @@ export function ConversationListItem({
   const title = conversationTitle(conversation)
 
   return (
-    <Card onPress={onPress} accessibilityLabel={`باز کردن گفتگو ${title}`}>
+    <Card onPress={onPress}>
       <span className="inbox-item-top">
         <Avatar label={conversation.customer.initials || title} size="lg" />
         <span className="inbox-item-content">

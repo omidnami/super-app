@@ -1,15 +1,26 @@
 import type { Attachment, AttachmentType, UploadAttachmentRequest } from '@superapp/chat-contracts'
 import attachmentFixtures from '../mocks/fixtures/attachments.json'
 import messageFixtures from '../mocks/fixtures/messages.json'
+import {
+  PlanetApiError,
+  fetchWithPlanetTransport,
+  normalizePlanetBaseUrl,
+  normalizeRequestTimeout,
+  throwIfAborted,
+  validatePlanetMediaUrl,
+  type PlanetRequestContext,
+  type PlanetTransportOptions,
+  type PlanetUrlOptions,
+} from './transport'
+
+export { PlanetApiError } from './transport'
 
 export type AttachmentUploadSource =
   | { kind: 'blob'; blob: Blob; name: string; type: string }
   | { kind: 'native'; uri: string; name: string; type: string }
 
-export interface MediaRequestContext {
-  accessToken?: string
+export type MediaRequestContext = PlanetRequestContext & {
   conversationId: string
-  signal?: AbortSignal
   uploadSource?: AttachmentUploadSource
 }
 
@@ -29,17 +40,7 @@ export interface ConversationMediaApi {
   getAttachmentContent(id: string, context: MediaRequestContext): Promise<MediaContentResult>
 }
 
-export class PlanetApiError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
-    super(message)
-    this.name = 'PlanetApiError'
-  }
-}
-
-export interface PlanetMediaApiOptions {
+export interface PlanetMediaApiOptions extends PlanetTransportOptions {
   baseUrl: string
   getAccessToken?: () => string | null | undefined | Promise<string | null | undefined>
   fetch?: typeof fetch
@@ -111,14 +112,6 @@ function isAbortError(error: unknown) {
   return (
     typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError'
   )
-}
-
-function throwIfAborted(signal?: AbortSignal) {
-  if (!signal?.aborted) return
-  if (signal.reason !== undefined) throw signal.reason
-  const error = new Error('The operation was aborted.')
-  error.name = 'AbortError'
-  throw error
 }
 
 function reportProgress(onProgress: ((percent: number) => void) | undefined, percent: number) {
@@ -244,12 +237,22 @@ async function responseData(response: Response, signal?: AbortSignal): Promise<u
   return payload.data
 }
 
-function contentFromPayload(payload: unknown, status: number): MediaContentResult {
+function contentFromPayload(
+  payload: unknown,
+  status: number,
+  urlOptions: PlanetUrlOptions,
+): MediaContentResult {
   if (!isRecord(payload) || !isAttachment(payload.attachment)) throw invalidPayload(status)
   const result: MediaContentResult = { attachment: withoutProviderUrl(payload.attachment) }
   const downloadUrl = payload.download_url ?? payload.downloadUrl ?? payload.url
   if (downloadUrl !== undefined && typeof downloadUrl !== 'string') throw invalidPayload(status)
-  if (typeof downloadUrl === 'string' && downloadUrl.length > 0) result.downloadUrl = downloadUrl
+  if (typeof downloadUrl === 'string' && downloadUrl.length > 0) {
+    try {
+      result.downloadUrl = validatePlanetMediaUrl(downloadUrl, urlOptions)
+    } catch {
+      throw invalidPayload(status)
+    }
+  }
   if (payload.mock_file !== undefined && typeof payload.mock_file !== 'boolean') {
     throw invalidPayload(status)
   }
@@ -262,8 +265,13 @@ export function createPlanetMediaApi({
   baseUrl,
   getAccessToken,
   fetch: fetchImpl = globalThis.fetch,
+  requestTimeoutMs,
+  allowLocalHttp,
+  onAuthError,
 }: PlanetMediaApiOptions): ConversationMediaApi {
-  const root = baseUrl.replace(/\/$/, '')
+  const root = normalizePlanetBaseUrl(baseUrl, { allowLocalHttp })
+  const timeoutMs = normalizeRequestTimeout(requestTimeoutMs)
+  const urlOptions = { allowLocalHttp }
 
   function urlFor(path: string, context: MediaRequestContext) {
     const url = new URL(`${root}${path}`)
@@ -271,11 +279,12 @@ export function createPlanetMediaApi({
     return url
   }
 
-  async function request(
+  async function request<T>(
     path: string,
     init: RequestInit,
     context: MediaRequestContext,
-  ): Promise<Response> {
+    consumeResponse: (response: Response, signal: AbortSignal) => Promise<T>,
+  ): Promise<T> {
     throwIfAborted(context.signal)
     if (!context.conversationId.trim()) {
       throw new PlanetApiError('شناسه گفتگو برای دریافت فایل لازم است.', 400)
@@ -285,27 +294,31 @@ export function createPlanetMediaApi({
     const headers = new Headers(init.headers)
     headers.set('Accept', 'application/json')
     if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
-    const response = await fetchImpl(urlFor(path, context), {
-      ...init,
-      headers,
-      signal: context.signal,
-    })
-    throwIfAborted(context.signal)
-    if (!response.ok) {
-      throw new PlanetApiError('دریافت فایل از Planet ناموفق بود.', response.status)
-    }
-    return response
+    return fetchWithPlanetTransport(
+      urlFor(path, context),
+      { ...init, headers },
+      {
+        fetchImpl,
+        context,
+        timeoutMs,
+        onAuthError,
+        errorMessage: 'دریافت فایل از Planet ناموفق بود.',
+        consumeResponse,
+      },
+    )
   }
 
   async function getAttachment(id: string, context: MediaRequestContext): Promise<Attachment> {
-    const response = await request(
+    return request(
       `/api/v1/chat/attachments/${encodeURIComponent(id)}`,
       {},
       context,
+      async (response, signal) => {
+        const payload = await responseData(response, signal)
+        if (!isAttachment(payload)) throw invalidPayload(response.status)
+        return withoutProviderUrl(payload)
+      },
     )
-    const payload = await responseData(response, context.signal)
-    if (!isAttachment(payload)) throw invalidPayload(response.status)
-    return withoutProviderUrl(payload)
   }
 
   return {
@@ -336,35 +349,43 @@ export function createPlanetMediaApi({
         headers.set('Content-Type', 'application/json')
         body = JSON.stringify(requestBody)
       }
-      const response = await request(
+      return request(
         '/api/v1/chat/attachments',
         { method: 'POST', headers, body },
         context,
+        async (response, signal) => {
+          const payload = await responseData(response, signal)
+          if (!isAttachment(payload)) throw invalidPayload(response.status)
+          throwIfAborted(signal)
+          reportProgress(context.onProgress, 100)
+          return withoutProviderUrl(payload)
+        },
       )
-      const payload = await responseData(response, context.signal)
-      if (!isAttachment(payload)) throw invalidPayload(response.status)
-      throwIfAborted(context.signal)
-      reportProgress(context.onProgress, 100)
-      return withoutProviderUrl(payload)
     },
 
     getAttachment,
 
     async getAttachmentContent(id, context) {
-      const response = await request(
+      return request(
         `/api/v1/chat/attachments/${encodeURIComponent(id)}/content`,
         {},
         context,
-      )
-      const contentType = response.headers.get('content-type')?.toLowerCase() || ''
-      if (contentType.includes('json')) {
-        return contentFromPayload(await responseData(response, context.signal), response.status)
-      }
+        async (response, signal) => {
+          const contentType = response.headers.get('content-type')?.toLowerCase() || ''
+          if (contentType.includes('json')) {
+            return contentFromPayload(
+              await responseData(response, signal),
+              response.status,
+              urlOptions,
+            )
+          }
 
-      throwIfAborted(context.signal)
-      const blob = await response.blob()
-      throwIfAborted(context.signal)
-      return { attachment: await getAttachment(id, context), blob }
+          throwIfAborted(signal)
+          const blob = await response.blob()
+          throwIfAborted(signal)
+          return { attachment: await getAttachment(id, context), blob }
+        },
+      )
     },
   }
 }

@@ -9,6 +9,7 @@ import { ServiceAuthBoundary, ServiceSessionProvider } from '@superapp/ui'
 import { Card, CrmWorkspace, MiniAppShell, MobileNavigation, Tabs } from '@superapp/ui/native'
 import { mobileAuthStorage } from './src/auth/storage'
 import { AuthDemo } from './src/components/AuthDemo'
+import { AppErrorBoundary } from './src/components/AppErrorBoundary'
 import { clearConversationCacheForSession } from './src/conversations/cache'
 import { clearMobileMediaCache } from './src/conversations/media-cache'
 import { MessagingHub } from './src/components/HubDemo'
@@ -18,8 +19,12 @@ import { clearShopCacheForSession } from './src/shop/cache'
 import { AppThemeProvider } from './src/theme/AppThemeProvider'
 import { ThemeGallery } from './src/components/ThemeGallery'
 import { UiKitGallery } from './src/components/UiKitGallery'
+import { ReleaseModeNotice } from './src/components/ReleaseModeNotice'
+import { ServiceLogoutButton } from './src/components/ServiceLogoutButton'
+import { mobileReleaseMode } from './src/config/release'
 import { pickCrmBackup, shareCrmBackup } from './src/crm/backup'
 import { getLocalCrmRepository, LOCAL_CRM_OWNER_ID, localCrmLock } from './src/crm/runtime'
+import { useCrmAutoLock } from './src/crm/useCrmAutoLock'
 
 const authAdapter = createMockAuthAdapter()
 
@@ -53,6 +58,7 @@ function CrmSession({ repository }: { repository: CrmRepository }) {
     lock: localCrmLock,
     randomBytes: getRandomBytes,
   })
+  useCrmAutoLock(crm)
   return <CrmWorkspace crm={crm} onShareBackup={shareCrmBackup} onPickBackup={pickCrmBackup} />
 }
 
@@ -125,9 +131,12 @@ function AppContent() {
   const [galleryTab, setGalleryTab] = useState('ui')
   const meta = moduleMeta[activeModule]
 
+  if (mobileReleaseMode === 'blocked') return <ReleaseModeNotice />
+
   return (
     <>
-      <MiniAppShell module={activeModule} title={meta.title} subtitle={meta.subtitle}>
+      <AppErrorBoundary resetKey={activeModule}>
+        <MiniAppShell module={activeModule} title={meta.title} subtitle={meta.subtitle}>
         {activeModule === 'superapp' ? (
           <>
             <CrmLocal />
@@ -148,11 +157,13 @@ function AppContent() {
             }
           >
             <ServiceAuthBoundary fallback={<AuthDemo />}>
+              <ServiceLogoutButton />
               {activeModule === 'messaging' ? <MessagingHub /> : <AccountShop />}
             </ServiceAuthBoundary>
           </ServiceSessionProvider>
         )}
-      </MiniAppShell>
+        </MiniAppShell>
+      </AppErrorBoundary>
       <MobileNavigation activeModule={activeModule} onModuleChange={setActiveModule} />
     </>
   )
@@ -176,9 +187,11 @@ function ViewGallery({ tab, onChange }: { tab: string; onChange: (tab: string) =
 
 export default function App() {
   return (
-    <AppThemeProvider>
-      <ThemedStatusBar />
-      <AppContent />
-    </AppThemeProvider>
+    <AppErrorBoundary>
+      <AppThemeProvider>
+        <ThemedStatusBar />
+        <AppContent />
+      </AppThemeProvider>
+    </AppErrorBoundary>
   )
 }

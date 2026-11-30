@@ -1,20 +1,58 @@
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useEffect, useState } from 'react'
+import {
+  AccessibilityInfo,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native'
 import { useTheme } from '@superapp/theme'
 import type { BottomSheetProps, ConfirmDialogProps, ModalProps } from '../src/types'
 import { Button } from './primitives'
 
+function useReducedMotion() {
+  const [reducedMotion, setReducedMotion] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (active) setReducedMotion(enabled)
+      })
+      .catch(() => undefined)
+
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', (enabled) => {
+      if (active) setReducedMotion(enabled)
+    })
+
+    return () => {
+      active = false
+      subscription.remove()
+    }
+  }, [])
+
+  return reducedMotion
+}
+
 export function ModalView({ visible, onClose, title, children }: ModalProps) {
   const { tokens } = useTheme()
+  const reducedMotion = useReducedMotion()
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable
-        style={[styles.backdrop, { backgroundColor: tokens.color.overlay }]}
-        onPress={onClose}
-      >
-        <Pressable
+    <Modal
+      visible={visible}
+      transparent
+      animationType={reducedMotion ? 'none' : 'fade'}
+      onRequestClose={onClose}
+      onAccessibilityEscape={onClose}
+    >
+      <View style={[styles.backdrop, { backgroundColor: tokens.color.overlay }]}>
+        <Pressable accessible={false} style={styles.backdropPressable} onPress={onClose} />
+        <View
           accessibilityRole="dialog"
+          accessibilityViewIsModal
           accessibilityLabel={title}
-          onPress={(event) => event.stopPropagation()}
           style={[
             styles.modal,
             { backgroundColor: tokens.color.surface, borderRadius: tokens.radius.xl },
@@ -22,13 +60,20 @@ export function ModalView({ visible, onClose, title, children }: ModalProps) {
         >
           <View style={[styles.header, { borderBottomColor: tokens.color.border }]}>
             <Text style={[styles.title, { color: tokens.color.textPrimary }]}>{title}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="بستن" onPress={onClose}>
-              <Text style={{ color: tokens.color.textTertiary }}>×</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="بستن"
+              onPress={onClose}
+              style={styles.closeButton}
+            >
+              <Text style={{ color: tokens.color.textTertiary }} aria-hidden>
+                ×
+              </Text>
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   )
 }
@@ -41,14 +86,20 @@ export function BottomSheet({
   maxHeight = '85%',
 }: BottomSheetProps) {
   const { tokens } = useTheme()
+  const reducedMotion = useReducedMotion()
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable
-        style={[styles.backdrop, { backgroundColor: tokens.color.overlay }]}
-        onPress={onClose}
-      >
+    <Modal
+      visible={visible}
+      transparent
+      animationType={reducedMotion ? 'none' : 'slide'}
+      onRequestClose={onClose}
+      onAccessibilityEscape={onClose}
+    >
+      <View style={[styles.backdrop, { backgroundColor: tokens.color.overlay }]}>
+        <Pressable accessible={false} style={styles.backdropPressable} onPress={onClose} />
         <View
           accessibilityRole="dialog"
+          accessibilityViewIsModal
           accessibilityLabel={title}
           style={[
             styles.sheet,
@@ -63,13 +114,20 @@ export function BottomSheet({
           <View style={[styles.handle, { backgroundColor: tokens.color.borderStrong }]} />
           <View style={[styles.header, { borderBottomColor: tokens.color.border }]}>
             <Text style={[styles.title, { color: tokens.color.textPrimary }]}>{title}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="بستن" onPress={onClose}>
-              <Text style={{ color: tokens.color.textTertiary }}>×</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="بستن"
+              onPress={onClose}
+              style={styles.closeButton}
+            >
+              <Text style={{ color: tokens.color.textTertiary }} aria-hidden>
+                ×
+              </Text>
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
         </View>
-      </Pressable>
+      </View>
     </Modal>
   )
 }
@@ -102,6 +160,7 @@ export function ConfirmDialog({
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'center', padding: 20 },
+  backdropPressable: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   modal: { maxHeight: '85%', overflow: 'hidden' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, overflow: 'hidden' },
   handle: { width: 44, height: 5, borderRadius: 3, alignSelf: 'center', marginTop: 8 },
@@ -114,6 +173,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   title: { fontSize: 16, fontWeight: '700' },
+  closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   content: { padding: 16, gap: 16 },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
 })

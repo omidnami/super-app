@@ -216,7 +216,7 @@ describe('CRM PIN lock', () => {
     expect(await lock.hasPin()).toBe(true)
     expect(await lock.verifyPin(PIN)).toBe(true)
     expect(await lock.verifyPin(WRONG_PIN)).toBe(false)
-    expect(store.values.size).toBe(1)
+    expect(store.values.size).toBe(2)
 
     const [key, stored] = [...store.values.entries()][0]!
     expect(key).toBe(expectedLockKey(OWNER_ID))
@@ -424,7 +424,7 @@ describe('encrypted CRM backups', () => {
       [
         'excessive iterations',
         (envelope) => {
-          envelope.iterations = 10_000_001
+          envelope.iterations = 1_000_001
         },
         /iterations must be an integer/,
       ],

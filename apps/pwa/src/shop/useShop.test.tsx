@@ -387,6 +387,7 @@ describe('shop API', () => {
     for (const [, init] of fetchMock.mock.calls) {
       expect(init?.method).toBe('GET')
       expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer account_token')
+      expect(init?.cache).toBe('no-store')
     }
     expect(shopApi).not.toHaveProperty('createOrder')
     expect(shopApi).not.toHaveProperty('updateProduct')

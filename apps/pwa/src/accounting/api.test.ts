@@ -122,7 +122,9 @@ describe('accounting API adapters', () => {
       expect(init?.method).toBe('GET')
       expect(new Headers(init?.headers).get('Accept')).toBe('application/json')
       expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer context-token')
-      expect(init?.signal).toBe(controller.signal)
+      expect(init?.signal).toBeInstanceOf(AbortSignal)
+      expect(init?.signal).not.toBe(controller.signal)
+      expect(init?.cache).toBe('no-store')
     }
   })
 
@@ -393,6 +395,8 @@ describe('accounting API adapters', () => {
     controller.abort()
 
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
-    expect(requestSignal).toBe(controller.signal)
+    expect(requestSignal).toBeInstanceOf(AbortSignal)
+    expect(requestSignal).not.toBe(controller.signal)
+    expect(requestSignal?.aborted).toBe(true)
   })
 })

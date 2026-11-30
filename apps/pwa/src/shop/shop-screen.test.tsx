@@ -108,8 +108,8 @@ describe('ShopScreen', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'سفارش‌ها' }))
     fireEvent.click(await screen.findByRole('button', { name: 'نمایش بیشتر' }))
 
-    expect(await screen.findByRole('button', { name: 'جزئیات سفارش ORD-2' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'جزئیات سفارش ORD-1' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /ORD-2/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /ORD-1/ })).toBeInTheDocument()
     expect(shopApi.listOrders).not.toHaveBeenCalled()
   })
 

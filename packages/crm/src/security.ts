@@ -28,12 +28,15 @@ const BACKUP_VERSION = 1
 const BACKUP_KDF = 'PBKDF2-SHA256'
 const DEFAULT_ITERATIONS = 240_000
 const MIN_ITERATIONS = 1_000
-const MAX_ITERATIONS = 10_000_000
+const MAX_ITERATIONS = 1_000_000
 const SALT_BYTES = 16
 const IV_BYTES = 12
 const KEY_BYTES = 32
 const GCM_TAG_BYTES = 16
 const LOCK_KEY_PREFIX = 'crm-pin-lock-v1-'
+const LOCK_ATTEMPT_KEY_PREFIX = 'crm-pin-attempts-v1-'
+const MAX_PIN_ATTEMPTS = 5
+const MAX_PIN_LOCK_MS = 5 * 60_000
 
 const ENVELOPE_KEYS = [
   'format',
@@ -232,9 +235,30 @@ function parseJson(value: string, label: string): unknown {
   }
 }
 
-function lockStorageKey(ownerId: string): string {
+function lockStorageKey(ownerId: string, prefix: string): string {
   const ownerHash = bytesToHex(sha256(utf8ToBytes(ownerId)))
-  return `${LOCK_KEY_PREFIX}${ownerHash}`
+  return `${prefix}${ownerHash}`
+}
+
+interface PinAttemptRecord {
+  failed: number
+  lockedUntil: number
+}
+
+function parsePinAttemptRecord(value: string): PinAttemptRecord {
+  const parsed = parseJson(value, 'CRM PIN attempt record')
+  if (
+    !isRecord(parsed) ||
+    !hasExactKeys(parsed, ['failed', 'lockedUntil']) ||
+    !Number.isSafeInteger(parsed.failed) ||
+    (parsed.failed as number) < 0 ||
+    typeof parsed.lockedUntil !== 'number' ||
+    !Number.isFinite(parsed.lockedUntil) ||
+    parsed.lockedUntil < 0
+  ) {
+    throw new CrmSecurityError('CRM PIN attempt record is malformed.')
+  }
+  return { failed: parsed.failed as number, lockedUntil: parsed.lockedUntil }
 }
 
 function parseLockRecord(value: string): CrmLockRecord {
@@ -262,9 +286,21 @@ export function createCrmLock(
   options: CrmLockOptions = {},
 ): CrmLock {
   const validOwnerId = requireOwnerId(ownerId)
-  const storageKey = lockStorageKey(validOwnerId)
+  const storageKey = lockStorageKey(validOwnerId, LOCK_KEY_PREFIX)
+  const attemptKey = lockStorageKey(validOwnerId, LOCK_ATTEMPT_KEY_PREFIX)
   const randomBytes = options.randomBytes ?? defaultRandomBytes
   const iterations = requireIterations(options.iterations ?? DEFAULT_ITERATIONS)
+  const now = options.now ?? (() => new Date())
+
+  async function readAttempts(): Promise<PinAttemptRecord> {
+    const stored = await store.getItem(attemptKey)
+    if (stored === null) return { failed: 0, lockedUntil: 0 }
+    return parsePinAttemptRecord(stored)
+  }
+
+  async function writeAttempts(attempts: PinAttemptRecord) {
+    await store.setItem(attemptKey, JSON.stringify(attempts))
+  }
 
   async function readRecord(): Promise<CrmLockRecord | null> {
     const stored = await store.getItem(storageKey)
@@ -296,12 +332,22 @@ export function createCrmLock(
         clean(derived)
       }
       await store.setItem(storageKey, JSON.stringify(record))
+      await store.removeItem(attemptKey)
     },
 
     async verifyPin(pin) {
       requirePin(pin)
+      const attempts = await readAttempts()
+      const currentTime = now().getTime()
+      if (attempts.lockedUntil > currentTime) {
+        throw new CrmSecurityError('CRM PIN attempts are temporarily locked. Try again later.')
+      }
+
       const record = await readRecord()
-      if (record === null) return false
+      if (record === null) {
+        await store.removeItem(attemptKey)
+        return false
+      }
       const expected = requireHex(record.hash, 'CRM lock record hash', KEY_BYTES)
       const actual = deriveKey(
         pin,
@@ -309,14 +355,25 @@ export function createCrmLock(
         record.iterations,
       )
       try {
-        return constantTimeEqual(expected, actual)
+        if (constantTimeEqual(expected, actual)) {
+          await store.removeItem(attemptKey)
+          return true
+        }
       } finally {
         clean(expected, actual)
       }
+
+      const failed = attempts.failed + 1
+      const lockedUntil =
+        failed >= MAX_PIN_ATTEMPTS
+          ? currentTime + Math.min(30_000 * 2 ** (failed - MAX_PIN_ATTEMPTS), MAX_PIN_LOCK_MS)
+          : 0
+      await writeAttempts({ failed, lockedUntil })
+      return false
     },
 
     async clearPin() {
-      await store.removeItem(storageKey)
+      await Promise.all([store.removeItem(storageKey), store.removeItem(attemptKey)])
     },
   }
 }

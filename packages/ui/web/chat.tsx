@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { ConversationApi } from '@superapp/api-client'
 import type {
   Attachment,
@@ -133,17 +133,24 @@ export function MessageComposer({
 }) {
   const { tokens } = useTheme()
   const tooLong = value.length > 4000
+  const composerId = useId()
+  const errorId = `${composerId}-error`
+  const sendDisabled = disabled || sending || (!allowEmpty && !value.trim()) || tooLong
 
   return (
     <div className="chat-composer" style={{ borderTopColor: tokens.color.border }}>
       <div className="chat-composer-row">
         <EmojiButton onSelect={(emoji) => onChangeText(`${value}${emoji}`)} />
         <textarea
+          id={composerId}
           aria-label="متن پیام"
+          aria-invalid={tooLong}
+          aria-describedby={tooLong ? errorId : undefined}
+          aria-errormessage={tooLong ? errorId : undefined}
           value={value}
           onChange={(event) => onChangeText(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.shiftKey) {
+            if (event.key === 'Enter' && !event.shiftKey && !sendDisabled) {
               event.preventDefault()
               onSend()
             }
@@ -158,15 +165,39 @@ export function MessageComposer({
             color: tokens.color.textPrimary,
           }}
         />
-        <Button
-          label="ارسال"
-          onPress={onSend}
-          loading={sending}
-          disabled={disabled || sending || (!allowEmpty && !value.trim()) || tooLong}
-        />
+        <button
+          type="button"
+          className="ui-button chat-send-button"
+          aria-label="ارسال"
+          aria-busy={sending}
+          disabled={sendDisabled}
+          onClick={onSend}
+          style={{
+            minHeight: 44,
+            background: tokens.color.primary,
+            color: tokens.color.onPrimary,
+            borderColor: 'transparent',
+            borderRadius: tokens.radius.md,
+            opacity: disabled ? 0.5 : 1,
+          }}
+        >
+          {sending ? (
+            <span
+              className="ui-spinner"
+              aria-hidden="true"
+              style={{ borderColor: tokens.color.onPrimary, borderTopColor: 'transparent' }}
+            />
+          ) : null}
+          <span>ارسال</span>
+        </button>
       </div>
       {tooLong ? (
-        <span className="chat-composer-hint" style={{ color: tokens.color.danger }}>
+        <span
+          id={errorId}
+          className="chat-composer-hint"
+          role="alert"
+          style={{ color: tokens.color.danger }}
+        >
           حداکثر ۴۰۰۰ کاراکتر مجاز است.
         </span>
       ) : value.length > 3500 ? (
@@ -230,7 +261,12 @@ export function ChatBubble({
 
 function LoadingMessages() {
   return (
-    <div className="chat-loading" aria-label="در حال بارگذاری پیام‌ها">
+    <div
+      className="chat-loading"
+      role="status"
+      aria-label="در حال بارگذاری پیام‌ها"
+      aria-busy="true"
+    >
       {[0, 1, 2].map((item) => (
         <Skeleton key={item} width={item % 2 ? '70%' : '85%'} height={52} rounded={16} />
       ))}
@@ -297,9 +333,20 @@ export function ChatScreen({
     resetUpload()
   }
   const scrollRef = useRef<HTMLDivElement>(null)
+  const nearBottomRef = useRef(true)
 
   useEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight
+    nearBottomRef.current = true
+  }, [conversation.id, ownerId])
+
+  useEffect(() => {
+    const element = scrollRef.current
+    if (!element || !nearBottomRef.current) return
+    if (typeof element.scrollTo === 'function') {
+      element.scrollTo({ top: element.scrollHeight })
+    } else {
+      element.scrollTop = element.scrollHeight
+    }
   }, [chat.messages.length, chat.isSending])
 
   useEffect(() => {
@@ -365,7 +412,19 @@ export function ChatScreen({
         onStatusChange={() => setActionSheet('status')}
       />
 
-      <div ref={scrollRef} className="chat-messages" aria-label="تاریخچه پیام‌ها">
+      <div
+        ref={scrollRef}
+        className="chat-messages"
+        role="log"
+        aria-label="تاریخچه پیام‌ها"
+        aria-busy={chat.status === 'loading'}
+        tabIndex={0}
+        onScroll={(event) => {
+          const { clientHeight, scrollHeight, scrollTop } = event.currentTarget
+          nearBottomRef.current =
+            scrollHeight - scrollTop - clientHeight <= Math.max(96, clientHeight * 0.2)
+        }}
+      >
         <OfflineBanner visible={chat.dataSource === 'cache'} onRetry={() => void chat.retry()} />
         {chat.hasMore ? (
           <Button
@@ -410,7 +469,6 @@ export function ChatScreen({
             <VoiceRecorder
               disabled={chat.isOffline || upload.status === 'uploading'}
               onRecorded={selectPendingFile}
-              onError={(error) => setMediaError(error.message)}
             />
           ) : null}
         </div>
