@@ -1,0 +1,35 @@
+{
+  "actionBar": {
+    "height": 58,
+    "margin": 6,
+    "padding": 8,
+    "radius": 18,
+    "gap": 10,
+    "brandIconSize": 36,
+    "brandNameFontSize": 16,
+    "profileAvatarSize": 34,
+    "profileNameFontSize": 12
+  },
+  "bottomNavigation": {
+    "height": 52,
+    "margin": 6,
+    "padding": 2,
+    "radius": 22,
+    "itemRadius": 14,
+    "sideIconSize": 20,
+    "centerIconSize": 22,
+    "sideTargetSize": 36,
+    "centerTargetSize": 48,
+    "labelFontSize": 9
+  },
+  "brand": {
+    "logoSize": 36,
+    "accent": "#087A47",
+    "gradient": ["#16A866", "#087A47"]
+  },
+  "dashboard": {
+    "heroRadius": 22,
+    "heroGradient": ["#12A463", "#087A47"],
+    "quickCardRadius": 18
+  }
+}

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { ArrowDownLeft, ArrowUpRight, FileText, RefreshCw, Scale, Wallet } from 'lucide-react'
 import type { AccountingApi } from '@superapp/api-client'
 import type { AccountingDashboard, AccountingDocument } from '@superapp/chat-contracts'
 import {
@@ -11,6 +12,7 @@ import {
   type AccountingResource,
 } from '@superapp/accounting'
 import { useTheme } from '@superapp/theme'
+import { formatMoney } from '../src/format'
 import {
   Badge,
   Button,
@@ -25,7 +27,7 @@ import {
 import { EmptyState, ErrorState, OfflineBanner, Skeleton, SyncStatusBar } from './feedback'
 import { InfiniteList } from './lists'
 import { StaleDataBadge } from './chat'
-import { MetricCard } from './shop'
+import { ModuleHero } from './module'
 
 export interface AccountingScreenProps {
   api: AccountingApi
@@ -115,7 +117,11 @@ function DocumentFilters({ accounting }: { accounting: ReturnType<typeof useAcco
         : undefined
       : undefined
   return (
-    <div className="accounting-filters">
+    <div className="module-filter-card">
+      <div className="module-toolbar">
+        <strong style={{ fontSize: 14 }}>فیلتر اسناد مالی</strong>
+        <span className="module-muted-note">جستجو، نوع، وضعیت و بازهٔ زمانی</span>
+      </div>
       <SearchBar
         value={filters.search || ''}
         onChangeText={(search) => accounting.setFilters({ search })}
@@ -175,28 +181,40 @@ export function AccountingDocumentCard({
   const { tokens } = useTheme()
   return (
     <Card onPress={onPress}>
-      <div className="accounting-card">
-        <div className="accounting-row">
-          <strong style={{ color: tokens.color.textPrimary }}>{document.code}</strong>
-          <Badge
-            label={DOCUMENT_STATUS_LABELS[document.status]}
-            tone={
-              document.status === 'confirmed'
-                ? 'success'
-                : document.status === 'cancelled'
-                  ? 'danger'
-                  : 'warning'
-            }
-          />
-        </div>
-        <span style={{ color: tokens.color.textSecondary }}>{document.counterparty_name}</span>
-        <div className="accounting-row">
-          <MoneyText amount={document.total.amount} currency={document.total.currency} />
-          <PersianDateText value={document.issued_at} />
-        </div>
-        <span className="accounting-caption" style={{ color: tokens.color.textTertiary }}>
-          {DOCUMENT_TYPE_LABELS[document.type]}
+      <div className="entity-card">
+        <span
+          className="entity-icon"
+          style={{
+            background: 'color-mix(in srgb, var(--color-success) 11%, var(--color-surface))',
+          }}
+        >
+          <FileText size={20} color={tokens.color.success} />
         </span>
+        <div className="entity-copy">
+          <div className="entity-title-row">
+            <strong style={{ color: tokens.color.textPrimary }}>{document.code}</strong>
+            <Badge
+              label={DOCUMENT_STATUS_LABELS[document.status]}
+              tone={
+                document.status === 'confirmed'
+                  ? 'success'
+                  : document.status === 'cancelled'
+                    ? 'danger'
+                    : 'warning'
+              }
+            />
+          </div>
+          <span className="entity-subtitle" style={{ color: tokens.color.textSecondary }}>
+            {document.counterparty_name}
+          </span>
+          <div className="entity-meta">
+            <MoneyText amount={document.total.amount} currency={document.total.currency} />
+            <PersianDateText value={document.issued_at} />
+          </div>
+          <span className="entity-caption" style={{ color: tokens.color.textTertiary }}>
+            {DOCUMENT_TYPE_LABELS[document.type]}
+          </span>
+        </div>
       </div>
     </Card>
   )
@@ -219,16 +237,28 @@ export function TransactionList({
     <div className="accounting-transactions" aria-label="فهرست تراکنش‌های مالی">
       {documents.map((document) => (
         <Card key={document.id} onPress={() => onPress(document)}>
-          <div className="accounting-row">
-            <div className="accounting-transaction-copy">
-              <strong style={{ color: tokens.color.textPrimary }}>
-                {document.code} · {DOCUMENT_TYPE_LABELS[document.type]}
-              </strong>
-              <span style={{ color: tokens.color.textTertiary }}>{document.counterparty_name}</span>
+          <div className="entity-card">
+            <span
+              className="entity-icon"
+              style={{
+                background: 'color-mix(in srgb, var(--color-primary) 10%, var(--color-surface))',
+              }}
+            >
+              <FileText size={18} color={tokens.color.primary} />
+            </span>
+            <div className="entity-copy">
+              <div className="entity-title-row">
+                <strong style={{ color: tokens.color.textPrimary }}>
+                  {document.code} · {DOCUMENT_TYPE_LABELS[document.type]}
+                </strong>
+                <PersianDateText value={document.issued_at} />
+              </div>
+              <span className="entity-subtitle" style={{ color: tokens.color.textTertiary }}>
+                {document.counterparty_name}
+              </span>
+              <MoneyText amount={document.total.amount} currency={document.total.currency} />
             </div>
-            <MoneyText amount={document.total.amount} currency={document.total.currency} />
           </div>
-          <PersianDateText value={document.issued_at} />
         </Card>
       ))}
     </div>
@@ -279,42 +309,47 @@ function AccountingDashboard({
     <ResourceState resource={resource} onRetry={onRetry}>
       {(data) => (
         <div className="accounting-dashboard">
-          <div className="accounting-metrics">
-            <MetricCard
-              label="مبلغ قابل دریافت"
-              value={
-                <MoneyText
-                  amount={data.total_receivable.amount}
-                  currency={data.total_receivable.currency}
-                />
-              }
-            />
-            <MetricCard
-              label="مبلغ قابل پرداخت"
-              value={
-                <MoneyText
-                  amount={data.total_payable.amount}
-                  currency={data.total_payable.currency}
-                />
-              }
-            />
-            <MetricCard
-              label="مانده فعلی"
-              value={
-                <MoneyText
-                  amount={data.current_balance.amount}
-                  currency={data.current_balance.currency}
-                />
-              }
-            />
-            <MetricCard label="تعداد اسناد" value={data.documents_count.toLocaleString('fa-IR')} />
-          </div>
+          <ModuleHero
+            label="مانده فعلی"
+            title={formatMoney(data.current_balance.amount)}
+            description="جمع وضعیت مالی کسب‌وکار؛ همهٔ مبالغ از اسناد تأییدشده خوانده می‌شوند."
+            icon={<Wallet />}
+            stats={[
+              {
+                label: 'مبلغ قابل دریافت',
+                value: formatMoney(data.total_receivable.amount),
+              },
+              {
+                label: 'مبلغ قابل پرداخت',
+                value: formatMoney(data.total_payable.amount),
+              },
+              {
+                label: 'تعداد اسناد',
+                value: data.documents_count.toLocaleString('fa-IR'),
+              },
+            ]}
+          />
+
           <Card>
-            <h3 style={{ color: tokens.color.textPrimary }}>مانده حساب‌ها</h3>
+            <div className="module-section-title">
+              <h3 style={{ color: tokens.color.textPrimary }}>
+                <Scale size={17} /> مانده حساب‌ها
+              </h3>
+              <span>به‌روزرسانی خودکار از پلنت</span>
+            </div>
             <div className="accounting-balances">
               {data.balances.map((balance) => (
-                <div key={balance.account_id} className="accounting-row">
-                  <div>
+                <div key={balance.account_id} className="accounting-balance-row">
+                  <span
+                    className="entity-icon"
+                    style={{
+                      background:
+                        'color-mix(in srgb, var(--color-success) 10%, var(--color-surface))',
+                    }}
+                  >
+                    <Wallet size={18} color={tokens.color.success} />
+                  </span>
+                  <div className="accounting-balance-copy">
                     <strong style={{ color: tokens.color.textPrimary }}>{balance.title}</strong>
                     <PersianDateText value={balance.updated_at} />
                   </div>
@@ -323,6 +358,27 @@ function AccountingDashboard({
               ))}
             </div>
           </Card>
+
+          <div className="accounting-insight-grid">
+            <div className="accounting-insight">
+              <span className="accounting-insight-icon is-in">
+                <ArrowDownLeft size={18} />
+              </span>
+              <div>
+                <strong>دریافتنی‌ها</strong>
+                <p>مبالغی که باید از مشتریان دریافت شود.</p>
+              </div>
+            </div>
+            <div className="accounting-insight">
+              <span className="accounting-insight-icon is-out">
+                <ArrowUpRight size={18} />
+              </span>
+              <div>
+                <strong>پرداختنی‌ها</strong>
+                <p>تعهدهای مالی که در بازهٔ جاری سررسید می‌شوند.</p>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </ResourceState>
@@ -332,7 +388,7 @@ function AccountingDashboard({
 function DocumentList({ accounting }: { accounting: ReturnType<typeof useAccounting> }) {
   const { tokens } = useTheme()
   return (
-    <div className="accounting-list" style={{ gap: tokens.spacing.sm }}>
+    <div className="accounting-list" style={{ gap: tokens.spacing.md }}>
       <DocumentFilters accounting={accounting} />
       <ResourceState
         resource={accounting.documents}
@@ -378,10 +434,20 @@ function FinancialReport({ accounting }: { accounting: ReturnType<typeof useAcco
       <ResourceState resource={accounting.report} onRetry={() => void accounting.refreshReport()}>
         {(report) => (
           <div className="accounting-report-content">
-            <ReportTable rows={report.rows} />
-            <div className="accounting-row">
-              <span style={{ color: tokens.color.textTertiary }}>زمان تهیه گزارش</span>
-              <PersianDateText value={report.generatedAt} />
+            <Card>
+              <div className="module-toolbar">
+                <strong style={{ color: tokens.color.textPrimary, fontSize: 14 }}>
+                  گزارش تجمیعی
+                </strong>
+                <span className="module-muted-note">
+                  <span>زمان تهیه گزارش</span> <PersianDateText value={report.generatedAt} />
+                </span>
+              </div>
+              <ReportTable rows={report.rows} />
+            </Card>
+            <div className="module-section-title">
+              <h3 style={{ color: tokens.color.textPrimary }}>آخرین تراکنش‌ها</h3>
+              <span>نمایش سریع اسناد این گزارش</span>
             </div>
             <TransactionList
               documents={report.items}
@@ -397,35 +463,52 @@ function FinancialReport({ accounting }: { accounting: ReturnType<typeof useAcco
 function DocumentDetail({ document }: { document: AccountingDocument }) {
   const { tokens } = useTheme()
   return (
-    <Card>
-      <div className="accounting-detail">
-        <h2 style={{ color: tokens.color.textPrimary }}>{document.code}</h2>
-        <div className="accounting-row">
-          <Badge label={DOCUMENT_TYPE_LABELS[document.type]} tone="primary" />
-          <Badge
-            label={DOCUMENT_STATUS_LABELS[document.status]}
-            tone={
-              document.status === 'confirmed'
-                ? 'success'
-                : document.status === 'cancelled'
-                  ? 'danger'
-                  : 'warning'
-            }
-          />
+    <>
+      <div className="detail-summary">
+        <span className="detail-summary-icon">
+          <FileText size={24} />
+        </span>
+        <div className="detail-summary-copy">
+          <h2 style={{ color: tokens.color.textPrimary }}>{document.code}</h2>
+          <span style={{ color: tokens.color.textSecondary }}>{document.counterparty_name}</span>
+          <div className="detail-summary-meta">
+            <Badge label={DOCUMENT_TYPE_LABELS[document.type]} tone="primary" />
+            <Badge
+              label={DOCUMENT_STATUS_LABELS[document.status]}
+              tone={
+                document.status === 'confirmed'
+                  ? 'success'
+                  : document.status === 'cancelled'
+                    ? 'danger'
+                    : 'warning'
+              }
+            />
+          </div>
         </div>
-        <span style={{ color: tokens.color.textSecondary }}>{document.counterparty_name}</span>
-        <MoneyText amount={document.total.amount} currency={document.total.currency} />
-        <div className="accounting-row">
-          <span style={{ color: tokens.color.textTertiary }}>صدور</span>
-          <PersianDateText value={document.issued_at} />
-        </div>
-        <div className="accounting-row">
-          <span style={{ color: tokens.color.textTertiary }}>به‌روزرسانی</span>
-          <PersianDateText value={document.updated_at} />
-        </div>
-        <p style={{ color: tokens.color.textPrimary }}>{document.description}</p>
+        <strong className="detail-amount" style={{ color: tokens.color.textPrimary }}>
+          <MoneyText amount={document.total.amount} currency={document.total.currency} />
+        </strong>
       </div>
-    </Card>
+      <Card>
+        <div className="accounting-detail">
+          <div className="detail-meta-grid">
+            <div>
+              <span>تاریخ صدور</span>
+              <strong>
+                <PersianDateText value={document.issued_at} />
+              </strong>
+            </div>
+            <div>
+              <span>آخرین به‌روزرسانی</span>
+              <strong>
+                <PersianDateText value={document.updated_at} />
+              </strong>
+            </div>
+          </div>
+          <p style={{ color: tokens.color.textPrimary }}>{document.description}</p>
+        </div>
+      </Card>
+    </>
   )
 }
 
@@ -472,11 +555,14 @@ export function AccountingScreen({
   if (accounting.detail.id) {
     return (
       <section
-        className="accounting-screen"
+        className="accounting-screen module-page"
         style={{ gap: tokens.spacing.md }}
         aria-label="جزئیات سند مالی"
       >
-        <Button label="بازگشت به حسابداری" variant="secondary" onPress={accounting.closeDetail} />
+        <div className="module-toolbar">
+          <Button label="بازگشت به حسابداری" variant="secondary" onPress={accounting.closeDetail} />
+          <Badge label="سند مالی" tone="neutral" />
+        </div>
         <AccountingSyncStatus resource={accounting.detail} onRetry={retryDetail} />
         <OfflineBanner
           visible={!isOnline && accounting.detail.dataSource === 'cache'}
@@ -500,37 +586,37 @@ export function AccountingScreen({
 
   return (
     <section
-      className="accounting-screen"
+      className="accounting-screen module-page"
       style={{ gap: tokens.spacing.md }}
       aria-label="حسابداری فقط‌خواندنی"
     >
-      <header className="accounting-header">
-        <div>
-          <h2>حسابداری</h2>
-          <span style={{ color: tokens.color.textTertiary }}>داده مالی فقط‌خواندنی</span>
-        </div>
-        <Badge label="بدون عملیات نوشتن" tone="neutral" />
-        <Button
-          label="به‌روزرسانی"
-          variant="secondary"
-          size="sm"
-          onPress={() => void refreshActive()}
-        />
-      </header>
       <AccountingSyncStatus resource={resource} onRetry={() => void refreshActive()} />
       <OfflineBanner
         visible={!isOnline && resource.dataSource === 'cache'}
         onRetry={() => void refreshActive()}
       />
-      <Tabs
-        items={[
-          { value: 'dashboard', label: 'داشبورد' },
-          { value: 'documents', label: 'اسناد' },
-          { value: 'report', label: 'گزارش' },
-        ]}
-        value={tab}
-        onChange={setTab}
-      />
+      <div className="module-tabs-bar accounting-tabs">
+        <Tabs
+          items={[
+            { value: 'dashboard', label: 'داشبورد' },
+            { value: 'documents', label: 'اسناد' },
+            { value: 'report', label: 'گزارش' },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
+        <div className="module-tabs-actions">
+          <span className="module-muted-note">داده مالی فقط‌خواندنی</span>
+          <Badge label="بدون عملیات نوشتن" tone="neutral" />
+          <Button
+            label="به‌روزرسانی"
+            variant="secondary"
+            size="sm"
+            icon={<RefreshCw size={14} />}
+            onPress={() => void refreshActive()}
+          />
+        </div>
+      </div>
       {tab === 'dashboard' ? (
         <AccountingDashboard
           resource={accounting.dashboard}

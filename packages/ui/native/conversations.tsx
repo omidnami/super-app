@@ -1,4 +1,9 @@
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useState } from 'react'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+
+import { Text } from './text'
+import RefreshCw from 'lucide-react-native/icons/refresh-cw'
+import SlidersHorizontal from 'lucide-react-native/icons/sliders-horizontal'
 import type { Conversation, ConversationStatus, SupportLevel } from '@superapp/chat-contracts'
 import {
   CHAT_SOURCE_LABELS,
@@ -65,52 +70,58 @@ export function ConversationListItem({
   const title = conversationTitle(conversation)
 
   return (
-    <Card onPress={onPress}>
-      <View style={styles.topRow}>
-        <Avatar label={conversation.customer.initials || title} size="lg" />
-        <View style={styles.content}>
-          <View style={styles.titleRow}>
-            <Text numberOfLines={1} style={[styles.title, { color: tokens.color.textPrimary }]}>
-              {title}
-            </Text>
-            <Text style={{ ...tokens.typography.caption, color: tokens.color.textTertiary }}>
-              {formatInboxTimestamp(conversation.last_message_at)}
-            </Text>
-          </View>
-          <LastMessagePreview conversation={conversation} />
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={[styles.row, { borderBottomColor: tokens.color.border }]}
+    >
+      <Avatar label={conversation.customer.initials || title} size="lg" />
+      <View style={styles.content}>
+        <View style={styles.titleRow}>
+          <Text numberOfLines={1} style={[styles.title, { color: tokens.color.textPrimary }]}>
+            {title}
+          </Text>
+          {conversation.unread_count > 0 ? (
+            <View style={[styles.unreadDot, { backgroundColor: tokens.color.primary }]} />
+          ) : null}
         </View>
-        <UnreadBadge count={conversation.unread_count} />
-      </View>
-      <View style={[styles.footer, { borderTopColor: tokens.color.border }]}>
+        <LastMessagePreview conversation={conversation} />
         <View style={styles.badges}>
           <Badge label={CHAT_SOURCE_LABELS[conversation.source]} />
           <SupportLevelBadge level={conversation.support_level} />
-        </View>
-        <View style={styles.assignee}>
-          <AssigneeAvatar conversation={conversation} />
-          <Text
-            numberOfLines={1}
-            style={{ ...tokens.typography.caption, color: tokens.color.textTertiary }}
-          >
-            {assigneeName(conversation)}
-          </Text>
+          <View style={styles.assignee}>
+            <AssigneeAvatar conversation={conversation} />
+            <Text
+              numberOfLines={1}
+              style={{ ...tokens.typography.caption, color: tokens.color.textTertiary }}
+            >
+              {assigneeName(conversation)}
+            </Text>
+          </View>
         </View>
       </View>
-    </Card>
+      <View style={styles.aside}>
+        <Text style={{ ...tokens.typography.caption, color: tokens.color.textTertiary }}>
+          {formatInboxTimestamp(conversation.last_message_at)}
+        </Text>
+        <UnreadBadge count={conversation.unread_count} />
+      </View>
+    </Pressable>
   )
 }
 
 function LoadingList() {
   return (
-    <View style={{ gap: 12 }} accessibilityLabel="در حال بارگذاری گفتگوها">
+    <View style={{ gap: 0 }} accessibilityLabel="در حال بارگذاری گفتگوها">
       {[0, 1, 2].map((item) => (
-        <Card key={item}>
-          <View style={{ gap: 12 }}>
-            <Skeleton width="55%" height={20} />
+        <View key={item} style={styles.loadingRow}>
+          <Skeleton width={56} height={56} rounded={28} />
+          <View style={{ flex: 1, gap: 8 }}>
+            <Skeleton width="55%" height={18} />
             <Skeleton width="85%" />
             <Skeleton width="70%" />
           </View>
-        </Card>
+        </View>
       ))}
     </View>
   )
@@ -118,12 +129,14 @@ function LoadingList() {
 
 export function ConversationList({ inbox, onOpenConversation }: ConversationListProps) {
   const { tokens } = useTheme()
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const activeFilters = countActiveFilters(inbox.filters)
   const hasFilters = activeFilters > 0 || Boolean(inbox.filters.search)
   const operators = inbox.operators.map((operator) => ({
     value: operator.id,
     label: operator.name,
   }))
+  const unreadMessages = inbox.items.reduce((sum, item) => sum + item.unread_count, 0)
 
   const emptyState = (
     <EmptyState
@@ -151,93 +164,151 @@ export function ConversationList({ inbox, onOpenConversation }: ConversationList
         />
       }
     >
-      <View style={styles.heading}>
-        <View style={styles.headingContent}>
-          <Text style={{ ...tokens.typography.title, color: tokens.color.textPrimary }}>
-            گفتگوها
-          </Text>
-          <Text style={{ ...tokens.typography.caption, color: tokens.color.textTertiary }}>
-            {inbox.items.length.toLocaleString('fa-IR')} گفتگو
-          </Text>
-        </View>
-        {inbox.dataSource ? (
-          <Badge
-            label={inbox.dataSource === 'cache' ? 'آفلاین' : 'آنلاین'}
-            tone={inbox.dataSource === 'cache' ? 'warning' : 'success'}
+      <View style={styles.toolbar}>
+        <View style={{ flex: 1 }}>
+          <SearchBar
+            value={inbox.filters.search || ''}
+            onChangeText={(search) => inbox.setFilters({ search })}
+            placeholder="جستجو در گفتگوها..."
           />
-        ) : null}
-        <Button
-          label="بازخوانی"
-          variant="secondary"
-          size="sm"
-          loading={inbox.isRefreshing}
-          onPress={() => void inbox.refresh()}
-        />
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="فیلترهای گفتگو"
+          accessibilityState={{ expanded: filtersOpen }}
+          onPress={() => setFiltersOpen((value) => !value)}
+          style={[
+            styles.filterButton,
+            {
+              backgroundColor: filtersOpen ? tokens.color.primary : tokens.color.surfaceMuted,
+            },
+          ]}
+        >
+          <SlidersHorizontal
+            color={filtersOpen ? tokens.color.onPrimary : tokens.color.textSecondary}
+            size={17}
+          />
+          <Text
+            style={{
+              ...tokens.typography.caption,
+              color: filtersOpen ? tokens.color.onPrimary : tokens.color.textSecondary,
+              fontWeight: '700',
+            }}
+          >
+            فیلتر
+          </Text>
+        </Pressable>
       </View>
 
-      <SearchBar
-        value={inbox.filters.search || ''}
-        onChangeText={(search) => inbox.setFilters({ search })}
-        placeholder="جستجو در نام، پیام یا اپراتور..."
-      />
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chips}
-      >
-        <FilterChip label="همه" selected={!hasFilters} onPress={inbox.clearFilters} />
-        <FilterChip
-          label="خوانده‌نشده"
-          selected={Boolean(inbox.filters.unread_only)}
-          onPress={() => inbox.setFilters({ unread_only: !inbox.filters.unread_only })}
-        />
-        {SUPPORT_LEVEL_OPTIONS.map((option) => (
+      <View style={styles.chipRow}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chips}
+        >
+          <FilterChip label="همه" selected={!hasFilters} onPress={inbox.clearFilters} />
           <FilterChip
-            key={option.value}
-            label={option.label}
-            selected={inbox.filters.support_level === option.value}
-            onPress={() =>
-              inbox.setFilters({
-                support_level:
-                  inbox.filters.support_level === option.value ? undefined : option.value,
-              })
-            }
+            label="خوانده‌نشده"
+            selected={Boolean(inbox.filters.unread_only)}
+            onPress={() => inbox.setFilters({ unread_only: !inbox.filters.unread_only })}
           />
-        ))}
-      </ScrollView>
+        </ScrollView>
+        <View style={styles.listTools}>
+          {inbox.dataSource ? (
+            <Badge
+              label={inbox.dataSource === 'cache' ? 'آفلاین' : 'آنلاین'}
+              tone={inbox.dataSource === 'cache' ? 'warning' : 'success'}
+            />
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="بازخوانی"
+            accessibilityState={{ busy: inbox.isRefreshing }}
+            onPress={() => void inbox.refresh()}
+            style={[styles.refreshButton, { backgroundColor: tokens.color.surfaceMuted }]}
+          >
+            <RefreshCw color={tokens.color.textSecondary} size={16} />
+          </Pressable>
+        </View>
+      </View>
 
-      <View style={{ gap: tokens.spacing.sm }}>
-        <Select
-          label="وضعیت"
-          value={inbox.filters.status || ''}
-          options={CONVERSATION_STATUS_OPTIONS}
-          placeholder="همه وضعیت‌ها"
-          onChange={(value) =>
-            inbox.setFilters({ status: (value || undefined) as ConversationStatus | undefined })
-          }
-        />
-        <Select
-          label="کانال"
-          value={inbox.filters.source || ''}
-          options={CHAT_SOURCE_OPTIONS}
-          placeholder="همه کانال‌ها"
-          onChange={(value) =>
-            inbox.setFilters({ source: (value || undefined) as Conversation['source'] | undefined })
-          }
-        />
-        {operators.length > 0 ? (
-          <Select
-            label="اپراتور"
-            value={inbox.filters.assignee_operator_id || ''}
-            options={operators}
-            placeholder="همه اپراتوران"
-            onChange={(value) => inbox.setFilters({ assignee_operator_id: value || undefined })}
-          />
-        ) : null}
-        {hasFilters ? (
-          <Button label="پاک کردن فیلترها" variant="ghost" size="sm" onPress={inbox.clearFilters} />
-        ) : null}
+      {filtersOpen ? (
+        <View style={[styles.filtersPanel, { backgroundColor: tokens.color.surface }]}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chips}
+          >
+            {SUPPORT_LEVEL_OPTIONS.map((option) => (
+              <FilterChip
+                key={option.value}
+                label={option.label}
+                selected={inbox.filters.support_level === option.value}
+                onPress={() =>
+                  inbox.setFilters({
+                    support_level:
+                      inbox.filters.support_level === option.value ? undefined : option.value,
+                  })
+                }
+              />
+            ))}
+          </ScrollView>
+          <View style={{ gap: tokens.spacing.sm }}>
+            <Select
+              label="وضعیت"
+              value={inbox.filters.status || ''}
+              options={CONVERSATION_STATUS_OPTIONS}
+              placeholder="همه وضعیت‌ها"
+              onChange={(value) =>
+                inbox.setFilters({ status: (value || undefined) as ConversationStatus | undefined })
+              }
+            />
+            <Select
+              label="کانال"
+              value={inbox.filters.source || ''}
+              options={CHAT_SOURCE_OPTIONS}
+              placeholder="همه کانال‌ها"
+              onChange={(value) =>
+                inbox.setFilters({
+                  source: (value || undefined) as Conversation['source'] | undefined,
+                })
+              }
+            />
+            {operators.length > 0 ? (
+              <Select
+                label="اپراتور"
+                value={inbox.filters.assignee_operator_id || ''}
+                options={operators}
+                placeholder="همه اپراتوران"
+                onChange={(value) => inbox.setFilters({ assignee_operator_id: value || undefined })}
+              />
+            ) : null}
+            {hasFilters ? (
+              <Button
+                label="پاک کردن فیلترها"
+                variant="ghost"
+                size="sm"
+                onPress={inbox.clearFilters}
+              />
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+
+      <View style={styles.summary}>
+        <Text style={{ ...tokens.typography.caption, color: tokens.color.textSecondary }}>
+          {inbox.items.length.toLocaleString('fa-IR')} گفتگو
+        </Text>
+        <Text
+          style={{
+            ...tokens.typography.caption,
+            color: unreadMessages > 0 ? tokens.color.primary : tokens.color.textTertiary,
+          }}
+        >
+          {unreadMessages > 0
+            ? `${unreadMessages.toLocaleString('fa-IR')} پیام خوانده‌نشده`
+            : 'همه خوانده شده‌اند'}
+        </Text>
       </View>
 
       <OfflineBannerFeedback
@@ -258,12 +329,10 @@ export function ConversationList({ inbox, onOpenConversation }: ConversationList
           keyExtractor={(conversation) => conversation.id}
           accessibilityLabel="فهرست گفتگوها"
           renderItem={(conversation) => (
-            <View style={{ marginBottom: tokens.spacing.sm }}>
-              <ConversationListItem
-                conversation={conversation}
-                onPress={() => onOpenConversation(conversation)}
-              />
-            </View>
+            <ConversationListItem
+              conversation={conversation}
+              onPress={() => onOpenConversation(conversation)}
+            />
           )}
           emptyState={emptyState}
           loading={inbox.isLoadingMore}
@@ -304,22 +373,56 @@ export function ConversationRoute({ conversation, onBack }: ConversationRoutePro
 }
 
 const styles = StyleSheet.create({
-  topRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  content: { flex: 1, gap: 4 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { flex: 1, fontSize: 16, fontWeight: '700' },
-  footer: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 12,
-    marginTop: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 2,
+    borderBottomWidth: 1,
   },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  assignee: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: 130 },
-  heading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headingContent: { flex: 1, gap: 2 },
+  content: { flex: 1, gap: 3 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title: { flex: 1, fontSize: 15, fontWeight: '700', textAlign: 'right' },
+  aside: {
+    minWidth: 42,
+    alignItems: 'flex-end',
+    gap: 5,
+    alignSelf: 'stretch',
+    justifyContent: 'center',
+  },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 5, marginTop: 2 },
+  assignee: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: 130 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  filterButton: {
+    minHeight: 42,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderRadius: 14,
+  },
+  chipRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  listTools: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  refreshButton: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 16,
+  },
+  filtersPanel: {
+    gap: 10,
+    padding: 14,
+    borderRadius: 18,
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.08,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 3,
+  },
+  summary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   chips: { flexDirection: 'row', gap: 8, paddingVertical: 2 },
+  unreadDot: { width: 7, height: 7, borderRadius: 4 },
 })

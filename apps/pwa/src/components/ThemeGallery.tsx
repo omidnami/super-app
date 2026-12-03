@@ -37,7 +37,7 @@ export function ThemeGallery() {
     <main className="theme-app" dir="rtl">
       <div className="theme-gallery" data-testid="theme-gallery">
         <header className="gallery-header">
-          <h1>{APP_NAME}</h1>
+          <h2>{APP_NAME}</h2>
           <p>Theme Gallery · {resolvedMode}</p>
         </header>
 

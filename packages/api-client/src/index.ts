@@ -1,5 +1,6 @@
 export * from './accounting'
 export * from './conversations'
+export * from './notifications'
 export * from './shop'
 export {
   createMockMediaApi,

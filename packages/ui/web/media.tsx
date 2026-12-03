@@ -734,7 +734,7 @@ export function VoiceRecorder({ disabled = false, onRecorded, onError }: VoiceRe
 
   return (
     <div
-      className="chat-voice-recorder"
+      className={`chat-voice-recorder${status === 'idle' ? ' is-idle' : ''}`}
       role="group"
       aria-label="ضبط پیام صوتی"
       aria-busy={status === 'requesting' || status === 'recording' || status === 'stopping'}
@@ -756,6 +756,7 @@ export function VoiceRecorder({ disabled = false, onRecorded, onError }: VoiceRe
       <Button
         label={status === 'idle' ? 'شروع ضبط' : status === 'requesting' ? 'آماده‌سازی' : 'ضبط'}
         size="sm"
+        variant="secondary"
         onPress={() => void start()}
         loading={status === 'requesting'}
         disabled={disabled || status !== 'idle'}

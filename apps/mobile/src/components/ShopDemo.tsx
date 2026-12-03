@@ -1,15 +1,19 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { View } from 'react-native'
+import Calculator from 'lucide-react-native/icons/calculator'
+import Store from 'lucide-react-native/icons/store'
 import { createConversationCacheScope } from '@superapp/conversation-inbox'
 import { useServiceSession } from '@superapp/ui'
-import { AccountingScreen, ShopScreen, Tabs } from '@superapp/ui/native'
+import { useTheme } from '@superapp/theme'
+import { AccountingScreen, ModuleAppBar, ShopScreen, Tabs } from '@superapp/ui/native'
 import { accountingApi } from '../accounting/api'
 import { createMobileAccountingCache } from '../accounting/cache'
 import { shopApi } from '../shop/api'
 import { createMobileShopCache } from '../shop/cache'
 import { useNetworkStatus } from '../conversations/useNetworkStatus'
 
-export function AccountShop() {
+export function AccountShop({ trailing }: { trailing?: ReactNode } = {}) {
+  const { tokens } = useTheme()
   const { session } = useServiceSession()
   const isOnline = useNetworkStatus()
   const [section, setSection] = useState<'shop' | 'accounting'>('shop')
@@ -23,8 +27,15 @@ export function AccountShop() {
   )
 
   if (!session) return null
+  const SectionIcon = section === 'shop' ? Store : Calculator
   return (
     <View style={{ flex: 1 }}>
+      <ModuleAppBar
+        title={section === 'shop' ? 'فروشگاه' : 'حسابداری'}
+        subtitle="مدیریت فروش، سفارش‌ها و پشتیبانی"
+        icon={<SectionIcon color={tokens.color.primary} size={20} />}
+        actions={trailing}
+      />
       <Tabs
         items={[
           { value: 'shop', label: 'فروشگاه' },

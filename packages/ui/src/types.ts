@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { AdminNotification } from '@superapp/chat-contracts'
 import type { AppModule } from '@superapp/domain'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
@@ -214,6 +215,34 @@ export interface MiniAppHeaderProps {
   trailing?: ReactNode
 }
 
+export interface ActionBarProps {
+  brandName?: string
+  brandTagline?: string
+  profileName?: string
+  profileRole?: string
+  onBrandPress?: () => void
+  onProfilePress?: () => void
+}
+
+export interface NotificationInboxPreview {
+  items: AdminNotification[]
+  status: 'loading' | 'ready' | 'error'
+  error?: string | null
+  unreadCount: number
+  isRefreshing?: boolean
+  onRefresh?: () => void
+  onOpen?: (notification: AdminNotification) => void
+}
+
+export interface DashboardHomeProps {
+  onOpenCrm?: () => void
+  onOpenShop?: () => void
+  onOpenMessaging?: () => void
+  onOpenAccounting?: () => void
+  onOpenSettings?: () => void
+  notifications?: NotificationInboxPreview
+}
+
 export interface NavigationItem {
   module: AppModule
   label: string
@@ -234,7 +263,9 @@ export interface MiniAppShellProps {
   title: string
   subtitle?: string
   children: ReactNode
+  appBar?: ReactNode
   navigation?: ReactNode
   mobileNavigation?: ReactNode
+  showHeader?: boolean
   trailing?: ReactNode
 }

@@ -54,7 +54,10 @@ describe('shell and feedback accessibility', () => {
     expect(sidebarLabel).toHaveStyle({ color: tokens.color.textPrimary })
     expect(mobileLabel).toHaveStyle({ color: tokens.color.textPrimary })
     expect(sidebarLabel).not.toHaveStyle({ color: moduleColor(tokens, 'superapp') })
-    expect(mobile.getByText('س')).toHaveStyle({ background: moduleColor(tokens, 'superapp') })
+    const selectedIcon = mobile
+      .getByRole('button', { name: 'سوپرآپ' })
+      .querySelector('.ui-nav-icon')
+    expect(selectedIcon).toHaveStyle({ background: moduleColor(tokens, 'superapp') })
   })
 
   it('does not reduce mini-app subtitle contrast with opacity', () => {

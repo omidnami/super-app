@@ -18,10 +18,20 @@ describe('responsive PWA shell contract', () => {
       /@media\s*\(max-width:\s*899px\)\s*\{\s*\.ui-sidebar\s*\{\s*display:\s*none/s,
     )
     expect(shellCss).toMatch(
-      /\.ui-mobile-nav\s*\{[^}]*padding-bottom:\s*env\(safe-area-inset-bottom\)/s,
+      /\.ui-mobile-nav\s*\{[^}]*bottom:\s*calc\(6px\s*\+\s*env\(safe-area-inset-bottom\)\)/s,
+    )
+    expect(shellCss).toMatch(/\.ui-mobile-nav\s*\{[^}]*min-height:\s*52px/s)
+    expect(shellCss).toMatch(
+      /@media\s*\(max-width:\s*899px\)[\s\S]*?padding-bottom:\s*calc\(8px\s*\+\s*env\(safe-area-inset-bottom\)\)/,
+    )
+  })
+
+  it('respects safe areas at the top and bottom of the shell', () => {
+    expect(shellCss).toMatch(
+      /\.ui-action-bar\s*\{[^}]*top:\s*calc\(6px\s*\+\s*env\(safe-area-inset-top\)\)/s,
     )
     expect(shellCss).toMatch(
-      /@media\s*\(max-width:\s*899px\)[\s\S]*?padding-bottom:\s*calc\(92px\s*\+\s*env\(safe-area-inset-bottom\)\)/,
+      /\.ui-mobile-nav\s*\{[^}]*bottom:\s*calc\(6px\s*\+\s*env\(safe-area-inset-bottom\)\)/s,
     )
   })
 

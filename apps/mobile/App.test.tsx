@@ -151,13 +151,29 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }))
 
 describe('Independent service auth', () => {
+  it('shows admin notifications and marks one read', async () => {
+    const { getByText, getByLabelText } = await render(<App />)
+    await act(async () => {})
+
+    expect(getByText('اعلان‌های مدیر')).toBeTruthy()
+    expect(getByText('۴ خوانده‌نشده')).toBeTruthy()
+    await act(async () => {
+      fireEvent.press(getByLabelText(/سفارش جدید ثبت شد، خوانده‌نشده/))
+    })
+    await waitFor(() => expect(getByText('۳ خوانده‌نشده')).toBeTruthy())
+  })
+
   it('keeps messaging, account and local CRM sessions independent', async () => {
     const { getByLabelText, getByRole, getAllByText, getByText, queryByText } = await render(
       <App />,
     )
     await act(async () => {})
 
-    expect(getByLabelText('راه‌اندازی قفل CRM')).toBeTruthy()
+    expect(getByText('سلام، کاربر مهمان')).toBeTruthy()
+    await act(async () => {
+      fireEvent.press(getByLabelText('مخاطبین'))
+    })
+    await waitFor(() => expect(getByLabelText('راه‌اندازی قفل CRM')).toBeTruthy())
 
     await act(async () => {
       fireEvent.press(getByLabelText('پیام‌رسان'))
@@ -233,7 +249,7 @@ describe('Independent service auth', () => {
     await act(async () => {
       fireEvent.press(getByLabelText('سوپرآپ'))
     })
-    await waitFor(() => expect(getByLabelText('راه‌اندازی قفل CRM')).toBeTruthy())
+    await waitFor(() => expect(getByText('سلام، کاربر مهمان')).toBeTruthy())
   }, 20000)
 
   it('creates a local CRM contact without a service session or network request', async () => {
@@ -242,6 +258,8 @@ describe('Independent service auth', () => {
     globalThis.fetch = fetchMock as unknown as typeof fetch
     try {
       const { getAllByLabelText, getByLabelText, getByText } = await render(<App />)
+      const crmCard = await waitFor(() => getByLabelText('مخاطبین'))
+      await fireEvent.press(crmCard)
       await waitFor(() => expect(getByLabelText('راه‌اندازی قفل CRM')).toBeTruthy())
 
       await fireEvent.changeText(getByLabelText('رمز PIN'), '1234')

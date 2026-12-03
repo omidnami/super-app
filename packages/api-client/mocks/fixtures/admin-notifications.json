@@ -1,0 +1,90 @@
+[
+  {
+    "id": "01JADMIN00000000000000001",
+    "code": "order.created",
+    "title": "سفارش جدید ثبت شد",
+    "body": "سفارش #TK-1008 برای «علی محمدی» ثبت شد.",
+    "priority": "important",
+    "action_url": null,
+    "minutes_ago": 4,
+    "seen": false,
+    "read": false
+  },
+  {
+    "id": "01JADMIN00000000000000002",
+    "code": "ticket.created",
+    "title": "تیکت پشتیبانی جدید",
+    "body": "یک تیکت با اولویت بالا در صف پشتیبانی قرار گرفت.",
+    "priority": "urgent",
+    "action_url": null,
+    "minutes_ago": 18,
+    "seen": false,
+    "read": false
+  },
+  {
+    "id": "01JADMIN00000000000000003",
+    "code": "product.stock.low",
+    "title": "موجودی یک محصول کم شد",
+    "body": "موجودی «کیف چرم دست‌دوز» به ۳ عدد رسیده است.",
+    "priority": "important",
+    "action_url": null,
+    "minutes_ago": 42,
+    "seen": false,
+    "read": false
+  },
+  {
+    "id": "01JADMIN00000000000000004",
+    "code": "comment.created",
+    "title": "دیدگاه جدید برای محصول",
+    "body": "برای «کفش ورزشی مدل ۲۰۲۶» دیدگاه تازه ثبت شد.",
+    "priority": "normal",
+    "action_url": null,
+    "minutes_ago": 65,
+    "seen": true,
+    "read": true
+  },
+  {
+    "id": "01JADMIN00000000000000005",
+    "code": "payment.succeeded",
+    "title": "پرداخت آنلاین موفق",
+    "body": "پرداخت سفارش #TK-1007 با موفقیت تأیید شد.",
+    "priority": "normal",
+    "action_url": null,
+    "minutes_ago": 120,
+    "seen": true,
+    "read": true
+  },
+  {
+    "id": "01JADMIN00000000000000006",
+    "code": "installment.requested",
+    "title": "درخواست خرید اقساطی",
+    "body": "درخواست اقساط جدید برای بررسی در صف قرار گرفت.",
+    "priority": "important",
+    "action_url": null,
+    "minutes_ago": 180,
+    "seen": false,
+    "read": false
+  },
+  {
+    "id": "01JADMIN00000000000000007",
+    "code": "wallet.charged",
+    "title": "شارژ کیف پول کاربر",
+    "body": "کیف پول «سارا احمدی» به مبلغ ۲٬۵۰۰٬۰۰۰ تومان شارژ شد.",
+    "priority": "normal",
+    "action_url": null,
+    "minutes_ago": 300,
+    "seen": true,
+    "read": true
+  },
+  {
+    "id": "01JADMIN00000000000000008",
+    "code": "faq.created",
+    "title": "پرسش جدید ثبت شد",
+    "body": "یک پرسش تازه درباره ارسال سفارش ثبت شده است.",
+    "priority": "normal",
+    "action_url": null,
+    "minutes_ago": 1440,
+    "seen": true,
+    "read": true
+  }
+]

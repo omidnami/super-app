@@ -3,12 +3,13 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
   type StyleProp,
   type TextStyle,
 } from 'react-native'
+
+import { Text, TextInput } from './text'
+import Users from 'lucide-react-native/icons/users'
 import type {
   CrmContact,
   CrmContactInput,
@@ -39,6 +40,7 @@ import {
 import { EmptyState, Skeleton, Toast } from './feedback'
 import { BottomSheet, ConfirmDialog } from './overlays'
 import { Screen } from './shell'
+import { ModulePanel } from './module'
 
 export interface CrmWorkspaceProps {
   crm: UseCrmResult
@@ -218,7 +220,6 @@ function SectionHeading({
 
 function Notice({ message, tone = 'info' }: { message: string; tone?: NoticeTone }) {
   const { tokens } = useTheme()
-  const accent = tokens.color[tone]
   return (
     <View
       accessibilityRole={tone === 'danger' ? 'alert' : 'text'}
@@ -227,7 +228,6 @@ function Notice({ message, tone = 'info' }: { message: string; tone?: NoticeTone
         styles.notice,
         {
           backgroundColor: tokens.color.surfaceMuted,
-          borderColor: accent,
           borderRadius: tokens.radius.md,
         },
       ]}
@@ -253,31 +253,6 @@ function PrivacyCard() {
         اطلاعات CRM فقط روی همین دستگاه نگهداری می‌شود. هیچ ارسال خودکاری به سرور، حساب کاربری یا
         سرویس دیگر انجام نمی‌شود.
       </CrmText>
-    </Card>
-  )
-}
-
-function SummaryStrip({ crm }: { crm: UseCrmResult }) {
-  const openTasks = crm.tasks.filter((task) => !task.completed).length
-  const metrics = [
-    { label: 'مخاطب', value: crm.contacts.length },
-    { label: 'کار باز', value: openTasks },
-    { label: 'برچسب', value: crm.tags.length },
-  ]
-  return (
-    <Card>
-      <View style={styles.metrics}>
-        {metrics.map((metric) => (
-          <View key={metric.label} style={styles.metric}>
-            <CrmText variant="title" tone="primary">
-              {persianNumber(metric.value)}
-            </CrmText>
-            <CrmText variant="caption" tone="textTertiary">
-              {metric.label}
-            </CrmText>
-          </View>
-        ))}
-      </View>
     </Card>
   )
 }
@@ -414,7 +389,7 @@ function MultilineField({
         style={[
           styles.multiline,
           {
-            backgroundColor: tokens.color.surface,
+            backgroundColor: tokens.color.surfaceMuted,
             borderColor: error ? tokens.color.danger : tokens.color.border,
             borderRadius: tokens.radius.md,
             color: tokens.color.textPrimary,
@@ -619,7 +594,7 @@ function ContactFilters({
   tags: CrmTag[]
 }) {
   return (
-    <View style={styles.filterStack}>
+    <ModulePanel title="جستجو و برچسب‌ها" caption="نام، تلفن، ایمیل یا برچسب">
       <SearchBar
         value={search}
         onChangeText={onSearch}
@@ -640,7 +615,7 @@ function ContactFilters({
           />
         ))}
       </ScrollView>
-    </View>
+    </ModulePanel>
   )
 }
 
@@ -1767,6 +1742,7 @@ function deleteTitle(target: DeleteTarget) {
 }
 
 function UnlockedCrmWorkspace({ crm, onShareBackup, onPickBackup }: CrmWorkspaceProps) {
+  const { tokens } = useTheme()
   const [tab, setTab] = useState<WorkspaceTab>('contacts')
   const [detailTab, setDetailTab] = useState<ContactDetailTab>('notes')
   const [search, setSearch] = useState('')
@@ -1879,11 +1855,14 @@ function UnlockedCrmWorkspace({ crm, onShareBackup, onPickBackup }: CrmWorkspace
     <Screen accessibilityLabel="CRM محلی و آفلاین" scroll>
       <View style={styles.workspace}>
         <View style={styles.hero}>
-          <View style={styles.heroHeader}>
-            <View style={styles.heroHeaderText}>
-              <CrmText variant="display">CRM شخصی</CrmText>
+          <View style={[styles.crmAppHeader, { backgroundColor: tokens.color.surface }]}>
+            <View style={[styles.crmAppHeaderIcon, { backgroundColor: tokens.color.surfaceMuted }]}>
+              <Users color={tokens.color.primary} size={22} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <CrmText variant="title">CRM شخصی</CrmText>
               <CrmText variant="caption" tone="textSecondary">
-                مخاطبین و پیگیری‌ها، تنها روی دستگاه شما
+                مخاطبین، یادداشت‌ها و پیگیری‌ها، فقط روی همین دستگاه.
               </CrmText>
             </View>
             <Badge label="محلی و آفلاین" tone="info" />
@@ -1919,8 +1898,6 @@ function UnlockedCrmWorkspace({ crm, onShareBackup, onPickBackup }: CrmWorkspace
 
         {crm.dataError ? <Notice tone="danger" message={crm.dataError} /> : null}
         {crm.loading ? <Notice message="در حال بارگذاری یا ذخیرهٔ داده‌های محلی…" /> : null}
-        <SummaryStrip crm={crm} />
-
         <Tabs<WorkspaceTab>
           items={[
             { value: 'contacts', label: 'مخاطبین', badge: crm.contacts.length },
@@ -2235,6 +2212,20 @@ const styles = StyleSheet.create({
   formStack: { gap: 16 },
   fieldStack: { gap: 8 },
   hero: { gap: 12 },
+  crmAppHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: 18,
+  },
+  crmAppHeaderIcon: {
+    width: 42,
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 14,
+  },
   heroHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   heroHeaderText: { flex: 1, gap: 4 },
   lockPage: { gap: 20, alignItems: 'stretch', paddingVertical: 16 },
@@ -2279,18 +2270,17 @@ const styles = StyleSheet.create({
   },
   flexText: { flex: 1 },
   metaStack: { gap: 4, marginTop: 12 },
-  notice: { borderWidth: 1, borderRightWidth: 4, padding: 12, gap: 4 },
-  choiceChip: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1 },
+  notice: { padding: 12, gap: 4 },
+  choiceChip: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 14 },
   toggleRow: {
     minHeight: 64,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     padding: 12,
-    borderWidth: 1,
   },
   toggleText: { flex: 1, gap: 4 },
   toggleTrack: { width: 48, height: 28, padding: 3, justifyContent: 'center' },
   toggleThumb: { width: 22, height: 22 },
-  multiline: { minHeight: 120, borderWidth: 1, textAlign: 'right', writingDirection: 'rtl' },
+  multiline: { minHeight: 120, textAlign: 'right', writingDirection: 'rtl' },
 })

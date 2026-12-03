@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
+
+import { Text } from './text'
 import * as DocumentPicker from 'expo-document-picker'
 import {
   RecordingPresets,
@@ -1024,7 +1026,7 @@ const styles = StyleSheet.create({
   },
   progressTrack: { height: 6, overflow: 'hidden' },
   progressFill: { height: '100%' },
-  fileBubble: { maxWidth: '100%', borderWidth: 1 },
+  fileBubble: { maxWidth: '100%' },
   fileHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   fileType: { paddingHorizontal: 10, paddingVertical: 6 },
   fileContent: { flex: 1, gap: 2 },
@@ -1036,7 +1038,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     paddingTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
   playButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   voiceContent: { flex: 1, gap: 6 },

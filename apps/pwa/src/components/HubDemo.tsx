@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { MessageCircle, RadioTower, RefreshCw } from 'lucide-react'
 import type { Conversation, OperatorSummary } from '@superapp/chat-contracts'
 import {
   createConversationCacheScope,
@@ -14,6 +15,8 @@ import {
   Card,
   ChatScreen,
   ConversationList,
+  ModuleAppBar,
+  ModuleHero,
   StatusPill,
   Tabs,
 } from '@superapp/ui/web'
@@ -44,38 +47,76 @@ function HubDemo({ mode }: { mode: HubRuntimeMode }) {
   )
 
   return (
-    <Card>
-      <div className="gallery-stack">
-        <Badge label={`Support Hub · ${mode === 'mock' ? 'Mock' : 'Planet'}`} tone="primary" />
-        <h2>اتصال Real-Time</h2>
-        <p>Ticket کوتاه‌عمر، reconnect کنترل‌شده و Buffer رویدادها فعال هستند.</p>
-        <StatusPill
-          label={stateLabels[state]}
-          tone={
-            state === 'connected'
-              ? 'success'
-              : state === 'error' || state === 'expired'
-                ? 'danger'
-                : 'warning'
-          }
-        />
-        {error ? <p style={{ color: tokens.color.danger }}>{error}</p> : null}
-        {ticketExpiresAt ? (
-          <p>انقضای Ticket: {new Date(ticketExpiresAt).toLocaleTimeString('fa-IR')}</p>
-        ) : null}
-        {bufferedCount > 0 ? <p>{bufferedCount} رویداد در Buffer</p> : null}
-        {lastMessage ? (
-          <p style={{ color: tokens.color.success }}>آخرین پیام: {lastMessage}</p>
-        ) : null}
-        <div className="gallery-row">
+    <>
+      <ModuleHero
+        label="ارتباط زنده"
+        title="ارتباط زندهٔ تیم"
+        description="Ticket کوتاه‌عمر، reconnect کنترل‌شده و Buffer رویدادها، آماده برای دریافت پیام‌های تیم."
+        icon={<RadioTower />}
+        stats={[
+          { label: 'وضعیت', value: stateLabels[state] },
+          { label: 'رویداد Buffer', value: bufferedCount.toLocaleString('fa-IR') },
+        ]}
+      />
+      <Card>
+        <div className="hub-status">
+          <span className="hub-status-icon" style={{ background: tokens.color.surfaceMuted }}>
+            <RadioTower size={22} color={tokens.color.primary} />
+          </span>
+          <div className="hub-status-copy">
+            <span className="hub-status-kicker">ارتباط زنده</span>
+            <h2 style={{ color: tokens.color.textPrimary }}>اتصال Real-Time</h2>
+            <p style={{ color: tokens.color.textSecondary }}>
+              Ticket کوتاه‌عمر، reconnect کنترل‌شده و Buffer رویدادها فعال هستند.
+            </p>
+            <div className="hub-status-meta">
+              <StatusPill
+                label={stateLabels[state]}
+                tone={
+                  state === 'connected'
+                    ? 'success'
+                    : state === 'error' || state === 'expired'
+                      ? 'danger'
+                      : 'warning'
+                }
+              />
+              <Badge label={mode === 'mock' ? 'Mock' : 'Planet'} tone="primary" />
+            </div>
+          </div>
+        </div>
+
+        <div className="hub-status-details">
+          {error ? (
+            <p style={{ color: tokens.color.danger }} role="alert">
+              {error}
+            </p>
+          ) : null}
+          {ticketExpiresAt ? (
+            <p style={{ color: tokens.color.textTertiary }}>
+              انقضای Ticket: {new Date(ticketExpiresAt).toLocaleTimeString('fa-IR')}
+            </p>
+          ) : null}
+          {bufferedCount > 0 ? (
+            <p style={{ color: tokens.color.textTertiary }}>{bufferedCount} رویداد در Buffer</p>
+          ) : null}
+          {lastMessage ? (
+            <p style={{ color: tokens.color.success }}>آخرین پیام: {lastMessage}</p>
+          ) : null}
+        </div>
+
+        <div className="hub-status-actions">
           {state === 'connected' ? (
             <Button label="قطع اتصال" variant="secondary" onPress={disconnect} />
           ) : (
-            <Button label="تلاش دوباره" onPress={() => void retry()} />
+            <Button
+              label="تلاش دوباره"
+              icon={<RefreshCw size={15} />}
+              onPress={() => void retry()}
+            />
           )}
         </div>
-      </div>
-    </Card>
+      </Card>
+    </>
   )
 }
 
@@ -104,7 +145,7 @@ function MessagingInbox({
   return <ConversationList inbox={inbox} onOpenConversation={onOpenConversation} />
 }
 
-export function MessagingHub() {
+export function MessagingHub({ trailing }: { trailing?: ReactNode } = {}) {
   const { session } = useServiceSession()
   const [activeTab, setActiveTab] = useState('inbox')
   const [conversation, setConversation] = useState<Conversation | null>(null)
@@ -118,18 +159,7 @@ export function MessagingHub() {
       ticketAdapter={hubRuntime.ticketAdapter}
       transport={hubRuntime.transport}
     >
-      <div className="gallery-stack">
-        <Tabs
-          items={[
-            { value: 'inbox', label: 'گفتگوها' },
-            { value: 'hub', label: 'اتصال Real-Time' },
-          ]}
-          value={activeTab}
-          onChange={(value) => {
-            setActiveTab(value)
-            setConversation(null)
-          }}
-        />
+      <div className={conversation ? 'module-page is-chatting' : 'module-page messenger-page'}>
         {conversation ? (
           <ChatScreen
             conversation={conversation}
@@ -147,10 +177,43 @@ export function MessagingHub() {
             onConversationChange={setConversation}
             onBack={() => setConversation(null)}
           />
-        ) : activeTab === 'inbox' ? (
-          <MessagingInbox onOpenConversation={setConversation} onOperatorsChange={setOperators} />
         ) : (
-          <HubDemo mode={hubRuntime.mode} />
+          <>
+            <ModuleAppBar
+              title="پیام‌رسان"
+              subtitle="گفتگوها و ارتباط زندهٔ تیم پشتیبانی"
+              icon={<MessageCircle size={20} />}
+              actions={<Badge label="Real-Time" tone="success" />}
+              menu={trailing}
+              menuLabel="گزینه‌های پیام‌رسان"
+            />
+
+            <div className="module-tabs-bar messenger-tabs">
+              <Tabs
+                items={[
+                  { value: 'inbox', label: 'گفتگوها' },
+                  { value: 'hub', label: 'اتصال Real-Time' },
+                ]}
+                value={activeTab}
+                onChange={(value) => {
+                  setActiveTab(value)
+                  setConversation(null)
+                }}
+              />
+              <span className="module-muted-note">فضای کاری مستقل تیم پشتیبانی</span>
+            </div>
+
+            <div className="messenger-body">
+              {activeTab === 'inbox' ? (
+                <MessagingInbox
+                  onOpenConversation={setConversation}
+                  onOperatorsChange={setOperators}
+                />
+              ) : (
+                <HubDemo mode={hubRuntime.mode} />
+              )}
+            </div>
+          </>
         )}
       </div>
     </HubConnectionProvider>

@@ -210,7 +210,7 @@ try {
   })
   await navigateAndWait('Page.reload')
   const offline = await evaluate(`(() => ({
-    heading: document.body.innerText.includes('PWA آنلاین'),
+    heading: document.body.innerText.includes('سلام، کاربر مهمان'),
     controller: Boolean(navigator.serviceWorker.controller),
     scriptAssets: [...document.scripts].some((script) => script.src.includes('/assets/')),
   }))()`)

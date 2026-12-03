@@ -1,12 +1,25 @@
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Text } from 'react-native'
+import { ActivityIndicator, ScrollView, useColorScheme, View } from 'react-native'
+import { useFonts } from 'expo-font'
+
+import { Text } from '@superapp/ui/native'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar'
 import { getRandomBytes } from 'expo-crypto'
 import { createMockAuthAdapter, type ServiceSession } from '@superapp/auth'
 import { type CrmRepository, useCrm } from '@superapp/crm'
+import { useAdminNotifications } from '@superapp/notification-inbox'
 import { useTheme } from '@superapp/theme'
 import { ServiceAuthBoundary, ServiceSessionProvider } from '@superapp/ui'
-import { Card, CrmWorkspace, MiniAppShell, MobileNavigation, Tabs } from '@superapp/ui/native'
+import {
+  ActionBar,
+  Button,
+  Card,
+  CrmWorkspace,
+  DashboardHome,
+  MiniAppShell,
+  MobileNavigation,
+} from '@superapp/ui/native'
 import { mobileAuthStorage } from './src/auth/storage'
 import { AuthDemo } from './src/components/AuthDemo'
 import { AppErrorBoundary } from './src/components/AppErrorBoundary'
@@ -17,14 +30,14 @@ import { AccountShop } from './src/components/ShopDemo'
 import { clearAccountingCacheForSession } from './src/accounting/cache'
 import { clearShopCacheForSession } from './src/shop/cache'
 import { AppThemeProvider } from './src/theme/AppThemeProvider'
-import { ThemeGallery } from './src/components/ThemeGallery'
-import { UiKitGallery } from './src/components/UiKitGallery'
 import { ReleaseModeNotice } from './src/components/ReleaseModeNotice'
 import { ServiceLogoutButton } from './src/components/ServiceLogoutButton'
 import { mobileReleaseMode } from './src/config/release'
 import { pickCrmBackup, shareCrmBackup } from './src/crm/backup'
 import { getLocalCrmRepository, LOCAL_CRM_OWNER_ID, localCrmLock } from './src/crm/runtime'
 import { useCrmAutoLock } from './src/crm/useCrmAutoLock'
+import { fontAssets } from './src/fonts'
+import { notificationApi } from './src/notifications/api'
 
 const authAdapter = createMockAuthAdapter()
 
@@ -128,19 +141,74 @@ function CrmLoading({
 
 function AppContent() {
   const [activeModule, setActiveModule] = useState<keyof typeof moduleMeta>('superapp')
-  const [galleryTab, setGalleryTab] = useState('ui')
+  const [showCrm, setShowCrm] = useState(false)
+  const [isChatOpen, setIsChatOpen] = useState(false)
   const meta = moduleMeta[activeModule]
+  const notifications = useAdminNotifications({
+    api: notificationApi,
+    enabled: activeModule === 'superapp',
+  })
 
   if (mobileReleaseMode === 'blocked') return <ReleaseModeNotice />
+
+  const goHome = () => {
+    setShowCrm(false)
+    setActiveModule('superapp')
+  }
 
   return (
     <>
       <AppErrorBoundary resetKey={activeModule}>
-        <MiniAppShell module={activeModule} title={meta.title} subtitle={meta.subtitle}>
+        <MiniAppShell
+          module={activeModule}
+          title={meta.title}
+          subtitle={meta.subtitle}
+          showHeader={false}
+          appBar={
+            activeModule === 'superapp' ? (
+              <ActionBar
+                brandName="سوپرآپ"
+                brandTagline="SuperApp"
+                profileName="کاربر مهمان"
+                profileRole="مدیر سیستم"
+                onBrandPress={goHome}
+                onProfilePress={() => setActiveModule('account')}
+              />
+            ) : undefined
+          }
+        >
           {activeModule === 'superapp' ? (
             <>
-              <CrmLocal />
-              <ViewGallery tab={galleryTab} onChange={setGalleryTab} />
+              {showCrm ? (
+                <>
+                  <Button label="بازگشت به خانه" variant="secondary" onPress={goHome} />
+                  <CrmLocal />
+                </>
+              ) : (
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 16, paddingBottom: 16 }}
+                >
+                  <DashboardHome
+                    onOpenCrm={() => setShowCrm(true)}
+                    onOpenShop={() => setActiveModule('account')}
+                    onOpenAccounting={() => setActiveModule('account')}
+                    onOpenSettings={() => setActiveModule('account')}
+                    onOpenMessaging={() => setActiveModule('messaging')}
+                    notifications={{
+                      items: notifications.items,
+                      status: notifications.status,
+                      error: notifications.error,
+                      unreadCount: notifications.unreadCount,
+                      isRefreshing: notifications.isRefreshing,
+                      onRefresh: notifications.refresh,
+                      onOpen: (notification) => {
+                        void notifications.markRead(notification.id)
+                      },
+                    }}
+                  />
+                </ScrollView>
+              )}
             </>
           ) : (
             <ServiceSessionProvider
@@ -157,41 +225,59 @@ function AppContent() {
               }
             >
               <ServiceAuthBoundary fallback={<AuthDemo />}>
-                <ServiceLogoutButton />
-                {activeModule === 'messaging' ? <MessagingHub /> : <AccountShop />}
+                {activeModule === 'messaging' ? (
+                  <MessagingHub
+                    trailing={<ServiceLogoutButton />}
+                    onChatOpenChange={setIsChatOpen}
+                  />
+                ) : (
+                  <AccountShop trailing={<ServiceLogoutButton />} />
+                )}
               </ServiceAuthBoundary>
             </ServiceSessionProvider>
           )}
         </MiniAppShell>
       </AppErrorBoundary>
-      <MobileNavigation activeModule={activeModule} onModuleChange={setActiveModule} />
-    </>
-  )
-}
-
-function ViewGallery({ tab, onChange }: { tab: string; onChange: (tab: string) => void }) {
-  return (
-    <>
-      <Tabs
-        items={[
-          { value: 'ui', label: 'UI Kit' },
-          { value: 'theme', label: 'Theme' },
-        ]}
-        value={tab}
-        onChange={onChange}
-      />
-      {tab === 'ui' ? <UiKitGallery /> : <ThemeGallery />}
+      {activeModule === 'messaging' && isChatOpen ? null : (
+        <MobileNavigation
+          activeModule={activeModule}
+          onModuleChange={(module) => {
+            if (module === 'superapp') setShowCrm(false)
+            setActiveModule(module)
+          }}
+        />
+      )}
     </>
   )
 }
 
 export default function App() {
+  const [fontsLoaded, fontError] = useFonts(fontAssets)
+  const scheme = useColorScheme()
+
+  if (!fontsLoaded && !fontError) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: scheme === 'dark' ? '#0B1120' : '#F7F8FA',
+        }}
+      >
+        <ActivityIndicator color="#16A866" />
+      </View>
+    )
+  }
+
   return (
-    <AppErrorBoundary>
-      <AppThemeProvider>
-        <ThemedStatusBar />
-        <AppContent />
-      </AppThemeProvider>
-    </AppErrorBoundary>
+    <SafeAreaProvider>
+      <AppErrorBoundary>
+        <AppThemeProvider>
+          <ThemedStatusBar />
+          <AppContent />
+        </AppThemeProvider>
+      </AppErrorBoundary>
+    </SafeAreaProvider>
   )
 }

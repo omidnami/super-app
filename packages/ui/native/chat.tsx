@@ -7,11 +7,13 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
   type ScrollViewInstance,
 } from 'react-native'
+
+import ChevronRight from 'lucide-react-native/icons/chevron-right'
+import { mixColors } from '@superapp/design-tokens'
+import { Text, TextInput } from './text'
 import type { ConversationApi } from '@superapp/api-client'
 import type {
   Attachment,
@@ -31,7 +33,7 @@ import {
   type MediaFile,
 } from '@superapp/media'
 import { useTheme } from '@superapp/theme'
-import { Badge, Button } from './primitives'
+import { Avatar, Badge, Button } from './primitives'
 import { AttachmentPicker, FileBubble, UploadProgress, VoiceRecorder } from './media'
 import {
   AssignmentSheet,
@@ -256,8 +258,13 @@ export function ChatBubble({
         styles.bubble,
         {
           alignSelf: own ? 'flex-end' : 'flex-start',
-          backgroundColor: own ? tokens.color.primary : tokens.color.surfaceMuted,
-          borderRadius: tokens.radius.lg,
+          backgroundColor: own
+            ? mixColors(tokens.color.primary, tokens.color.surface, 0.84)
+            : tokens.color.surface,
+          borderColor: own
+            ? mixColors(tokens.color.primary, tokens.color.surface, 0.68)
+            : tokens.color.border,
+          borderRadius: 18,
         },
       ]}
     >
@@ -272,25 +279,15 @@ export function ChatBubble({
           cacheKey={media.cacheKey}
         />
       ) : message.text ? (
-        <Text
-          style={{
-            ...tokens.typography.body,
-            color: own ? tokens.color.onPrimary : tokens.color.textPrimary,
-          }}
-        >
+        <Text style={{ ...tokens.typography.body, color: tokens.color.textPrimary }}>
           {message.text}
         </Text>
       ) : null}
       <View style={styles.bubbleMeta}>
-        <Text
-          style={{
-            ...tokens.typography.caption,
-            color: own ? tokens.color.onPrimary : tokens.color.textTertiary,
-          }}
-        >
+        <Text style={{ ...tokens.typography.caption, color: tokens.color.textTertiary }}>
           {time}
         </Text>
-        {own ? <MessageStatus status={message.delivery_status} inverse /> : null}
+        {own ? <MessageStatus status={message.delivery_status} /> : null}
       </View>
     </View>
   )
@@ -442,8 +439,30 @@ export function ChatScreen({
       style={styles.screen}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={[styles.header, { borderBottomColor: tokens.color.border }]}>
-        <Button label="بازگشت" variant="secondary" size="sm" onPress={onBack} />
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: tokens.color.surface,
+            shadowColor: tokens.color.overlay,
+          },
+        ]}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="بازگشت"
+          onPress={onBack}
+          style={[
+            styles.backButton,
+            { backgroundColor: tokens.color.surfaceMuted, borderColor: tokens.color.border },
+          ]}
+        >
+          <ChevronRight color={tokens.color.textPrimary} size={22} />
+        </Pressable>
+        <Avatar
+          label={conversation.customer.initials || conversationTitle(conversation)}
+          size="lg"
+        />
         <View style={styles.headerContent}>
           <Text
             numberOfLines={1}
@@ -451,17 +470,22 @@ export function ChatScreen({
           >
             {conversationTitle(conversation)}
           </Text>
-          <Text style={{ ...tokens.typography.caption, color: tokens.color.textTertiary }}>
+          <Text
+            numberOfLines={1}
+            style={{ ...tokens.typography.caption, color: tokens.color.textTertiary }}
+          >
             {SUPPORT_LEVEL_LABELS[actions.conversation.support_level]} ·{' '}
             {assigneeName(actions.conversation)}
           </Text>
-          <SupportLevelBadge level={actions.conversation.support_level} />
+          <View style={styles.headerBadges}>
+            <SupportLevelBadge level={actions.conversation.support_level} />
+            <Badge
+              label={chat.isOffline ? 'قطع' : 'متصل'}
+              tone={chat.isOffline ? 'warning' : 'success'}
+            />
+            <StaleDataBadge stale={chat.isStale} />
+          </View>
         </View>
-        <Badge
-          label={chat.isOffline ? 'قطع' : 'متصل'}
-          tone={chat.isOffline ? 'warning' : 'success'}
-        />
-        <StaleDataBadge stale={chat.isStale} />
       </View>
       <SyncStatusBar
         status={chat.syncStatus}
@@ -484,7 +508,10 @@ export function ChatScreen({
         accessibilityRole="log"
         accessibilityLabel="تاریخچه پیام‌ها"
         accessibilityState={{ busy: chat.status === 'loading' }}
-        contentContainerStyle={styles.messages}
+        contentContainerStyle={[
+          styles.messages,
+          { backgroundColor: tokens.color.surface, borderRadius: 20 },
+        ]}
         keyboardShouldPersistTaps="handled"
         onScroll={(event) => {
           const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent
@@ -554,15 +581,17 @@ export function ChatScreen({
                 />
               ) : null}
             </View>
-            <UploadProgress
-              status={upload.status}
-              progress={upload.progress}
-              error={upload.error || mediaError || undefined}
-              onCancel={upload.cancel}
-              onRetry={() => {
-                if (canWriteRef.current) void upload.retry()
-              }}
-            />
+            {upload.status !== 'idle' || upload.error || mediaError ? (
+              <UploadProgress
+                status={upload.status}
+                progress={upload.progress}
+                error={upload.error || mediaError || undefined}
+                onCancel={upload.cancel}
+                onRetry={() => {
+                  if (canWriteRef.current) void upload.retry()
+                }}
+              />
+            ) : null}
             {pendingFile ? (
               <View style={[styles.pendingFile, { borderColor: tokens.color.border }]}>
                 <Text
@@ -651,22 +680,37 @@ export function ChatScreen({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   header: {
-    minHeight: 64,
+    minHeight: 76,
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 8,
+    marginBottom: 8,
     paddingHorizontal: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 10,
+    borderRadius: 20,
+    shadowOpacity: 0.06,
+    shadowRadius: 15,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 2,
   },
-  headerContent: { flex: 1, gap: 2 },
-  messages: { padding: 16, gap: 10, paddingBottom: 24 },
-  composer: { padding: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  backButton: {
+    width: 38,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 19,
+    borderWidth: 1,
+  },
+  headerContent: { flex: 1, minWidth: 120, gap: 2 },
+  headerBadges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 5 },
+  messages: { padding: 12, gap: 8, paddingBottom: 20 },
+  composer: { padding: 10 },
   composerRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 8 },
   input: {
     flex: 1,
     minHeight: 44,
     maxHeight: 120,
-    borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
@@ -678,7 +722,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderWidth: 1,
     paddingHorizontal: 18,
   },
   sendButtonText: { fontWeight: '700', textAlign: 'center' },
@@ -688,11 +731,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 8,
   },
-  bubble: { maxWidth: '85%', padding: 12, gap: 6 },
+  bubble: { maxWidth: '86%', padding: 10, gap: 5, borderWidth: 1 },
   bubbleMeta: {
     flexDirection: 'row',
     flexWrap: 'wrap',

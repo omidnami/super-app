@@ -39,7 +39,7 @@ export function ServiceLogoutButton({
       <Button
         label={buttonLabel}
         accessibilityLabel={buttonLabel}
-        variant="danger"
+        variant="secondary"
         loading={isLoggingOut}
         disabled={disabled || !canLogout}
         onPress={() => void handleLogout()}

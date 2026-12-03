@@ -1,4 +1,6 @@
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
+
+import { Text, TextInput } from '@superapp/ui/native'
 import { normalizeHexColor, type ThemeTokens } from '@superapp/design-tokens'
 import { useTheme } from '@superapp/theme'
 import { AccentColorPicker, ThemeModeSelector } from '@superapp/ui'
@@ -73,7 +75,6 @@ function createStyles(tokens: ThemeTokens) {
       padding: tokens.spacing.lg,
       backgroundColor: tokens.color.surface,
       borderRadius: tokens.radius.lg,
-      borderWidth: 1,
       borderColor: tokens.color.border,
     },
     sectionTitle: {
@@ -94,7 +95,6 @@ function createStyles(tokens: ThemeTokens) {
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: tokens.radius.md,
-      borderWidth: 1,
       borderColor: tokens.color.border,
       backgroundColor: tokens.color.surfaceMuted,
     },
@@ -118,11 +118,11 @@ function createStyles(tokens: ThemeTokens) {
     swatch: {
       padding: 3,
       borderRadius: tokens.radius.full,
-      borderWidth: 2,
       borderColor: 'transparent',
     },
     swatchSelected: {
-      borderColor: tokens.color.primary,
+      backgroundColor: tokens.color.surfaceMuted,
+      transform: [{ scale: 1.14 }],
     },
     swatchColor: {
       width: 34,
@@ -135,7 +135,6 @@ function createStyles(tokens: ThemeTokens) {
     },
     colorInput: {
       minHeight: 44,
-      borderWidth: 1,
       borderColor: tokens.color.border,
       borderRadius: tokens.radius.md,
       paddingHorizontal: tokens.spacing.sm,

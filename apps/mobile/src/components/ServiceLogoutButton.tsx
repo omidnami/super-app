@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { Text, View } from 'react-native'
+import { View } from 'react-native'
+
+import { Text } from '@superapp/ui/native'
 import { useTheme } from '@superapp/theme'
 import { useServiceSession } from '@superapp/ui'
 import { Button } from '@superapp/ui/native'
@@ -40,7 +42,7 @@ export function ServiceLogoutButton({
       <Button
         label={buttonLabel}
         accessibilityLabel={buttonLabel}
-        variant="danger"
+        variant="secondary"
         loading={isLoggingOut}
         disabled={disabled || !canLogout}
         onPress={() => void handleLogout()}

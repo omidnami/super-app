@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
+
+import { Text } from './text'
 import type {
   Conversation,
   ConversationStatus,
@@ -389,7 +391,7 @@ const styles = StyleSheet.create({
   body: { fontSize: 14, lineHeight: 22, writingDirection: 'rtl', textAlign: 'right' },
   caption: { fontSize: 12, writingDirection: 'rtl', textAlign: 'right' },
   title: { fontSize: 15, fontWeight: '700', writingDirection: 'rtl', textAlign: 'right' },
-  summary: { flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth },
+  summary: { flexDirection: 'row', alignItems: 'center' },
   summaryContent: { flex: 1, gap: 2 },
   section: { width: '100%' },
   sectionTitle: { fontSize: 12, fontWeight: '700', writingDirection: 'rtl', textAlign: 'right' },
@@ -398,7 +400,6 @@ const styles = StyleSheet.create({
     minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
   },
   operatorContent: { flex: 1, gap: 2 },
   operatorName: { fontSize: 14, fontWeight: '700', writingDirection: 'rtl', textAlign: 'right' },

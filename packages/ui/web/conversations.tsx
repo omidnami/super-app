@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { RefreshCw, SlidersHorizontal, X } from 'lucide-react'
 import type { Conversation, ConversationStatus, SupportLevel } from '@superapp/chat-contracts'
 import {
   CHAT_SOURCE_LABELS,
@@ -42,7 +44,14 @@ export function LastMessagePreview({ conversation }: { conversation: Conversatio
 
 export function UnreadBadge({ count }: { count: number }) {
   if (count <= 0) return null
-  return <Badge label={`${count.toLocaleString('fa-IR')} خوانده‌نشده`} tone="danger" />
+  return (
+    <>
+      <span className="inbox-unread-count" aria-hidden="true">
+        {count.toLocaleString('fa-IR')}
+      </span>
+      <span className="ui-visually-hidden">{`${count.toLocaleString('fa-IR')} خوانده‌نشده`}</span>
+    </>
+  )
 }
 
 export function ConversationListItem({
@@ -62,22 +71,27 @@ export function ConversationListItem({
         <span className="inbox-item-content">
           <span className="inbox-item-title">
             <strong style={{ color: tokens.color.textPrimary }}>{title}</strong>
-            <span style={{ color: tokens.color.textTertiary }}>
-              {formatInboxTimestamp(conversation.last_message_at)}
-            </span>
+            {conversation.unread_count > 0 ? (
+              <i className="inbox-unread-dot" aria-hidden="true" />
+            ) : null}
           </span>
           <LastMessagePreview conversation={conversation} />
+          <span className="inbox-item-footer">
+            <span className="inbox-badges">
+              <Badge label={CHAT_SOURCE_LABELS[conversation.source]} />
+              <SupportLevelBadge level={conversation.support_level} />
+            </span>
+            <span className="inbox-assignee">
+              <AssigneeAvatar conversation={conversation} />
+              <span style={{ color: tokens.color.textTertiary }}>{assigneeName(conversation)}</span>
+            </span>
+          </span>
         </span>
-        <UnreadBadge count={conversation.unread_count} />
-      </span>
-      <span className="inbox-item-footer" style={{ borderTopColor: tokens.color.border }}>
-        <span className="inbox-badges">
-          <Badge label={CHAT_SOURCE_LABELS[conversation.source]} />
-          <SupportLevelBadge level={conversation.support_level} />
-        </span>
-        <span className="inbox-assignee">
-          <AssigneeAvatar conversation={conversation} />
-          <span style={{ color: tokens.color.textTertiary }}>{assigneeName(conversation)}</span>
+        <span className="inbox-item-aside">
+          <span className="inbox-item-time" style={{ color: tokens.color.textTertiary }}>
+            {formatInboxTimestamp(conversation.last_message_at)}
+          </span>
+          <UnreadBadge count={conversation.unread_count} />
         </span>
       </span>
     </Card>
@@ -102,12 +116,14 @@ function LoadingList() {
 
 export function ConversationList({ inbox, onOpenConversation }: ConversationListProps) {
   const { tokens } = useTheme()
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const activeFilters = countActiveFilters(inbox.filters)
   const hasFilters = activeFilters > 0 || Boolean(inbox.filters.search)
   const operators = inbox.operators.map((operator) => ({
     value: operator.id,
     label: operator.name,
   }))
+  const unreadMessages = inbox.items.reduce((sum, item) => sum + item.unread_count, 0)
 
   const emptyState = (
     <EmptyState
@@ -123,91 +139,132 @@ export function ConversationList({ inbox, onOpenConversation }: ConversationList
   )
 
   return (
-    <section className="inbox" style={{ gap: tokens.spacing.md }} aria-label="صف گفتگوها">
-      <header className="inbox-header">
-        <div className="inbox-heading">
-          <h2>گفتگوها</h2>
-          <span style={{ color: tokens.color.textTertiary }}>
-            {inbox.items.length.toLocaleString('fa-IR')} گفتگو
-          </span>
-        </div>
-        {inbox.dataSource ? (
-          <Badge
-            label={inbox.dataSource === 'cache' ? 'آفلاین' : 'آنلاین'}
-            tone={inbox.dataSource === 'cache' ? 'warning' : 'success'}
-          />
-        ) : null}
-        <Button
-          label="بازخوانی"
-          variant="secondary"
-          size="sm"
-          loading={inbox.isRefreshing}
-          onPress={() => void inbox.refresh()}
+    <section className="inbox messenger-inbox" aria-label="صف گفتگوها">
+      <div className="inbox-toolbar">
+        <SearchBar
+          value={inbox.filters.search || ''}
+          onChangeText={(search) => inbox.setFilters({ search })}
+          placeholder="جستجو در گفتگوها..."
         />
-      </header>
+        <button
+          type="button"
+          className={`inbox-filter-toggle${filtersOpen ? ' is-active' : ''}`}
+          aria-label="فیلترهای گفتگو"
+          aria-expanded={filtersOpen}
+          onClick={() => setFiltersOpen((value) => !value)}
+        >
+          <SlidersHorizontal size={17} />
+          <span>فیلتر</span>
+          {activeFilters > 0 ? <b>{activeFilters.toLocaleString('fa-IR')}</b> : null}
+        </button>
+      </div>
 
-      <SearchBar
-        value={inbox.filters.search || ''}
-        onChangeText={(search) => inbox.setFilters({ search })}
-        placeholder="جستجو در نام، پیام یا اپراتور..."
-      />
-
-      <div className="inbox-chips">
-        <FilterChip label="همه" selected={!hasFilters} onPress={inbox.clearFilters} />
-        <FilterChip
-          label="خوانده‌نشده"
-          selected={Boolean(inbox.filters.unread_only)}
-          onPress={() => inbox.setFilters({ unread_only: !inbox.filters.unread_only })}
-        />
-        {SUPPORT_LEVEL_OPTIONS.map((option) => (
+      <div className="inbox-chip-row">
+        <div className="inbox-chips">
+          <FilterChip label="همه" selected={!hasFilters} onPress={inbox.clearFilters} />
           <FilterChip
-            key={option.value}
-            label={option.label}
-            selected={inbox.filters.support_level === option.value}
-            onPress={() =>
+            label="خوانده‌نشده"
+            selected={Boolean(inbox.filters.unread_only)}
+            onPress={() => inbox.setFilters({ unread_only: !inbox.filters.unread_only })}
+          />
+        </div>
+        <div className="inbox-list-tools">
+          {inbox.dataSource ? (
+            <Badge
+              label={inbox.dataSource === 'cache' ? 'آفلاین' : 'آنلاین'}
+              tone={inbox.dataSource === 'cache' ? 'warning' : 'success'}
+            />
+          ) : null}
+          <button
+            type="button"
+            className="inbox-refresh"
+            aria-label="بازخوانی"
+            aria-busy={inbox.isRefreshing}
+            onClick={() => void inbox.refresh()}
+          >
+            <RefreshCw size={16} className={inbox.isRefreshing ? 'is-spinning' : undefined} />
+          </button>
+        </div>
+      </div>
+
+      <div className={`inbox-filters${filtersOpen ? ' is-open' : ''}`}>
+        <div className="inbox-filters-heading">
+          <strong style={{ color: tokens.color.textPrimary }}>فیلترهای بیشتر</strong>
+          <button type="button" aria-label="بستن فیلترها" onClick={() => setFiltersOpen(false)}>
+            <X size={18} />
+          </button>
+        </div>
+        <div className="inbox-chips">
+          {SUPPORT_LEVEL_OPTIONS.map((option) => (
+            <FilterChip
+              key={option.value}
+              label={option.label}
+              selected={inbox.filters.support_level === option.value}
+              onPress={() =>
+                inbox.setFilters({
+                  support_level:
+                    inbox.filters.support_level === option.value ? undefined : option.value,
+                })
+              }
+            />
+          ))}
+        </div>
+        <div className="inbox-selects">
+          <Select
+            label="وضعیت"
+            value={inbox.filters.status || ''}
+            options={CONVERSATION_STATUS_OPTIONS}
+            placeholder="همه وضعیت‌ها"
+            onChange={(value) =>
+              inbox.setFilters({ status: (value || undefined) as ConversationStatus | undefined })
+            }
+          />
+          <Select
+            label="کانال"
+            value={inbox.filters.source || ''}
+            options={CHAT_SOURCE_OPTIONS}
+            placeholder="همه کانال‌ها"
+            onChange={(value) =>
               inbox.setFilters({
-                support_level:
-                  inbox.filters.support_level === option.value ? undefined : option.value,
+                source: (value || undefined) as Conversation['source'] | undefined,
               })
             }
           />
-        ))}
-      </div>
-
-      <div className="inbox-selects">
-        <Select
-          label="وضعیت"
-          value={inbox.filters.status || ''}
-          options={CONVERSATION_STATUS_OPTIONS}
-          placeholder="همه وضعیت‌ها"
-          onChange={(value) =>
-            inbox.setFilters({ status: (value || undefined) as ConversationStatus | undefined })
-          }
-        />
-        <Select
-          label="کانال"
-          value={inbox.filters.source || ''}
-          options={CHAT_SOURCE_OPTIONS}
-          placeholder="همه کانال‌ها"
-          onChange={(value) =>
-            inbox.setFilters({ source: (value || undefined) as Conversation['source'] | undefined })
-          }
-        />
-        {operators.length > 0 ? (
-          <Select
-            label="اپراتور"
-            value={inbox.filters.assignee_operator_id || ''}
-            options={operators}
-            placeholder="همه اپراتوران"
-            onChange={(value) => inbox.setFilters({ assignee_operator_id: value || undefined })}
-          />
+          {operators.length > 0 ? (
+            <Select
+              label="اپراتور"
+              value={inbox.filters.assignee_operator_id || ''}
+              options={operators}
+              placeholder="همه اپراتوران"
+              onChange={(value) => inbox.setFilters({ assignee_operator_id: value || undefined })}
+            />
+          ) : null}
+        </div>
+        {hasFilters ? (
+          <Button label="پاک کردن فیلترها" variant="ghost" size="sm" onPress={inbox.clearFilters} />
         ) : null}
       </div>
-      {hasFilters ? (
-        <div>
-          <Button label="پاک کردن فیلترها" variant="ghost" size="sm" onPress={inbox.clearFilters} />
-        </div>
+      {filtersOpen ? (
+        <button
+          type="button"
+          className="inbox-filter-backdrop"
+          aria-label="بستن پنل فیلترها"
+          onClick={() => setFiltersOpen(false)}
+        />
       ) : null}
+
+      <div className="inbox-list-summary">
+        <span style={{ color: tokens.color.textSecondary }}>
+          {inbox.items.length.toLocaleString('fa-IR')} گفتگو
+        </span>
+        {unreadMessages > 0 ? (
+          <span style={{ color: tokens.color.primary }}>
+            {unreadMessages.toLocaleString('fa-IR')} پیام خوانده‌نشده
+          </span>
+        ) : (
+          <span style={{ color: tokens.color.textTertiary }}>همه خوانده شده‌اند</span>
+        )}
+      </div>
 
       <OfflineBanner visible={inbox.dataSource === 'cache'} onRetry={() => void inbox.refresh()} />
 
@@ -224,7 +281,9 @@ export function ConversationList({ inbox, onOpenConversation }: ConversationList
           keyExtractor={(conversation) => conversation.id}
           accessibilityLabel="فهرست گفتگوها"
           renderItem={(conversation) => (
-            <div className="inbox-item-wrapper">
+            <div
+              className={`inbox-item-wrapper${conversation.unread_count > 0 ? ' is-unread' : ''}`}
+            >
               <ConversationListItem
                 conversation={conversation}
                 onPress={() => onOpenConversation(conversation)}
@@ -248,7 +307,7 @@ export function ConversationList({ inbox, onOpenConversation }: ConversationList
 export function ConversationRoute({ conversation, onBack }: ConversationRouteProps) {
   const { tokens } = useTheme()
   return (
-    <section className="inbox" style={{ gap: tokens.spacing.md }} aria-label="صفحه گفتگو">
+    <section className="inbox module-page" aria-label="صفحه گفتگو">
       <Button label="بازگشت به گفتگوها" variant="secondary" onPress={onBack} />
       <Card>
         <div className="inbox-route-summary">

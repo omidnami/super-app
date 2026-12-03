@@ -1,13 +1,7 @@
 import { useEffect, useState } from 'react'
-import {
-  AccessibilityInfo,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native'
+import { AccessibilityInfo, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+
+import { Text } from './text'
 import { useTheme } from '@superapp/theme'
 import type { BottomSheetProps, ConfirmDialogProps, ModalProps } from '../src/types'
 import { Button } from './primitives'
@@ -170,7 +164,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   title: { fontSize: 16, fontWeight: '700' },
   closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },

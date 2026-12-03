@@ -1,4 +1,6 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
+
+import { Text } from './text'
 import { useTheme } from '@superapp/theme'
 import type { InfiniteListProps, PaginationListProps } from '../src/types'
 
@@ -31,7 +33,7 @@ export function InfiniteList<T>({
           onPress={onEndReached}
           style={[
             styles.moreButton,
-            { borderColor: tokens.color.border, borderRadius: tokens.radius.md },
+            { backgroundColor: tokens.color.surfaceMuted, borderRadius: tokens.radius.md },
           ]}
         >
           <Text style={{ color: tokens.color.primary }}>نمایش بیشتر</Text>
@@ -53,7 +55,7 @@ export function PaginationList({ page, totalPages, onPageChange }: PaginationLis
         onPress={() => onPageChange(page - 1)}
         style={[
           styles.pageButton,
-          { borderColor: tokens.color.border, opacity: page <= 1 ? 0.4 : 1 },
+          { backgroundColor: tokens.color.surfaceMuted, opacity: page <= 1 ? 0.4 : 1 },
         ]}
       >
         <Text style={{ color: tokens.color.textSecondary }}>قبلی</Text>
@@ -68,7 +70,7 @@ export function PaginationList({ page, totalPages, onPageChange }: PaginationLis
         onPress={() => onPageChange(page + 1)}
         style={[
           styles.pageButton,
-          { borderColor: tokens.color.border, opacity: page >= totalPages ? 0.4 : 1 },
+          { backgroundColor: tokens.color.surfaceMuted, opacity: page >= totalPages ? 0.4 : 1 },
         ]}
       >
         <Text style={{ color: tokens.color.textSecondary }}>بعدی</Text>
@@ -82,7 +84,6 @@ const styles = StyleSheet.create({
   moreButton: {
     minHeight: 40,
     margin: 12,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -96,7 +97,6 @@ const styles = StyleSheet.create({
   pageButton: {
     minWidth: 64,
     minHeight: 40,
-    borderWidth: 1,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',

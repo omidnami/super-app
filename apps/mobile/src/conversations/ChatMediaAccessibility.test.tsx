@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals'
 import type { ReactNode } from 'react'
-import { AccessibilityInfo, type ScrollViewProps } from 'react-native'
+import { AccessibilityInfo, StyleSheet, type ScrollViewProps } from 'react-native'
 import { act, fireEvent, render } from '@testing-library/react-native'
 import type { Attachment, CanonicalMessage, Conversation } from '@superapp/chat-contracts'
 import type { ConversationApi } from '@superapp/api-client'
@@ -382,10 +382,8 @@ describe('native chat and media accessibility', () => {
 
     const duration = view.getByLabelText('مدت ضبط: ۰۱:۰۵')
     expect(duration.props.children).toBe('۰۱:۰۵')
-    expect(duration.props.style).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ direction: 'ltr', writingDirection: 'ltr' }),
-      ]),
+    expect(StyleSheet.flatten(duration.props.style)).toEqual(
+      expect.objectContaining({ direction: 'ltr', writingDirection: 'ltr' }),
     )
     expect(duration.parent?.props.accessibilityLiveRegion).toBeUndefined()
     expect(view.getByText('در حال ضبط…').props.accessibilityLiveRegion).toBe('polite')
@@ -402,10 +400,8 @@ describe('native chat and media accessibility', () => {
     )
 
     const duration = view.getByText('۰۰:۲۵ / ۰۱:۰۵')
-    expect(duration.props.style).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ direction: 'ltr', writingDirection: 'ltr' }),
-      ]),
+    expect(StyleSheet.flatten(duration.props.style)).toEqual(
+      expect.objectContaining({ direction: 'ltr', writingDirection: 'ltr' }),
     )
     expect(view.getByText('آماده پخش').props.accessibilityLiveRegion).toBe('polite')
     const progress = view.getByLabelText('پیشرفت پخش پیام صوتی')

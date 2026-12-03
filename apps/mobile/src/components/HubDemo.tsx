@@ -1,5 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Text, View } from 'react-native'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { View } from 'react-native'
+
+import MessageCircle from 'lucide-react-native/icons/message-circle'
+import { Text } from '@superapp/ui/native'
 import type { Conversation, OperatorSummary } from '@superapp/chat-contracts'
 import {
   createConversationCacheScope,
@@ -17,9 +20,10 @@ import { useTheme } from '@superapp/theme'
 import {
   Badge,
   Button,
-  Card,
   ChatScreen,
   ConversationList,
+  ModuleAppBar,
+  ModulePanel,
   StatusPill,
   Tabs,
 } from '@superapp/ui/native'
@@ -39,7 +43,8 @@ const stateLabels = {
   error: 'خطا',
 }
 
-function HubDemo() {
+function HubDemo({ mode }: { mode: 'mock' | 'planet' }) {
+  const modeLabel = mode === 'mock' ? 'Mock' : 'Planet'
   const { tokens } = useTheme()
   const { state, error, ticketExpiresAt, bufferedCount, retry, disconnect, subscribe } =
     useHubConnection()
@@ -51,54 +56,53 @@ function HubDemo() {
   )
 
   return (
-    <Card>
-      <View style={{ gap: tokens.spacing.xs }}>
-        <Badge label="Support Hub · Mock" tone="primary" />
-        <Text style={{ ...tokens.typography.title, color: tokens.color.textPrimary }}>
-          اتصال Real-Time
-        </Text>
-        <Text style={{ ...tokens.typography.body, color: tokens.color.textSecondary }}>
-          Ticket کوتاه‌عمر، reconnect کنترل‌شده و Buffer رویدادها فعال هستند.
-        </Text>
-      </View>
-      <View style={{ marginTop: tokens.spacing.lg, gap: tokens.spacing.sm }}>
-        <StatusPill
-          label={stateLabels[state]}
-          tone={
-            state === 'connected'
-              ? 'success'
-              : state === 'error' || state === 'expired'
-                ? 'danger'
-                : 'warning'
-          }
-        />
-        {error ? (
-          <Text style={{ ...tokens.typography.caption, color: tokens.color.danger }}>{error}</Text>
-        ) : null}
-        {ticketExpiresAt ? (
-          <Text style={{ ...tokens.typography.caption, color: tokens.color.textTertiary }}>
-            انقضای Ticket: {new Date(ticketExpiresAt).toLocaleTimeString('fa-IR')}
-          </Text>
-        ) : null}
-        {bufferedCount > 0 ? (
-          <Text style={{ ...tokens.typography.caption, color: tokens.color.info }}>
-            {bufferedCount} رویداد در Buffer
-          </Text>
-        ) : null}
-        {lastMessage ? (
-          <Text style={{ ...tokens.typography.body, color: tokens.color.success }}>
-            آخرین پیام: {lastMessage}
-          </Text>
-        ) : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.sm }}>
-          {state === 'connected' ? (
-            <Button label="قطع اتصال" variant="secondary" onPress={disconnect} />
-          ) : (
-            <Button label="تلاش دوباره" onPress={() => void retry()} />
-          )}
+    <View style={{ gap: tokens.spacing.md }}>
+      <ModulePanel
+        title="اتصال Real-Time"
+        caption="جزئیات ارتباط زندهٔ تیم"
+        action={<Badge label={modeLabel} tone="primary" />}
+      >
+        <View style={{ gap: tokens.spacing.sm }}>
+          <StatusPill
+            label={stateLabels[state]}
+            tone={
+              state === 'connected'
+                ? 'success'
+                : state === 'error' || state === 'expired'
+                  ? 'danger'
+                  : 'warning'
+            }
+          />
+          {error ? (
+            <Text style={{ ...tokens.typography.caption, color: tokens.color.danger }}>
+              {error}
+            </Text>
+          ) : null}
+          {ticketExpiresAt ? (
+            <Text style={{ ...tokens.typography.caption, color: tokens.color.textTertiary }}>
+              انقضای Ticket: {new Date(ticketExpiresAt).toLocaleTimeString('fa-IR')}
+            </Text>
+          ) : null}
+          {bufferedCount > 0 ? (
+            <Text style={{ ...tokens.typography.caption, color: tokens.color.info }}>
+              {bufferedCount} رویداد در Buffer
+            </Text>
+          ) : null}
+          {lastMessage ? (
+            <Text style={{ ...tokens.typography.body, color: tokens.color.success }}>
+              آخرین پیام: {lastMessage}
+            </Text>
+          ) : null}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.sm }}>
+            {state === 'connected' ? (
+              <Button label="قطع اتصال" variant="secondary" onPress={disconnect} />
+            ) : (
+              <Button label="تلاش دوباره" onPress={() => void retry()} />
+            )}
+          </View>
         </View>
-      </View>
-    </Card>
+      </ModulePanel>
+    </View>
   )
 }
 
@@ -131,7 +135,14 @@ function MessagingInbox({
   return <ConversationList inbox={inbox} onOpenConversation={onOpenConversation} />
 }
 
-export function MessagingHub() {
+export function MessagingHub({
+  trailing,
+  onChatOpenChange,
+}: {
+  trailing?: ReactNode
+  onChatOpenChange?: (open: boolean) => void
+} = {}) {
+  const { tokens } = useTheme()
   const { session } = useServiceSession()
   const [activeTab, setActiveTab] = useState('inbox')
   const [conversation, setConversation] = useState<Conversation | null>(null)
@@ -141,6 +152,12 @@ export function MessagingHub() {
     : ''
   const cache = useMemo(() => (scope ? createMobileConversationCache(scope) : undefined), [scope])
   const isOnline = useNetworkStatus()
+
+  useEffect(() => {
+    onChatOpenChange?.(Boolean(conversation))
+    return () => onChatOpenChange?.(false)
+  }, [conversation, onChatOpenChange])
+
   if (!session) return null
 
   return (
@@ -150,17 +167,6 @@ export function MessagingHub() {
       transport={mockHub.transport}
     >
       <View style={{ flex: 1 }}>
-        <Tabs
-          items={[
-            { value: 'inbox', label: 'گفتگوها' },
-            { value: 'hub', label: 'اتصال Real-Time' },
-          ]}
-          value={activeTab}
-          onChange={(value) => {
-            setActiveTab(value)
-            setConversation(null)
-          }}
-        />
         {conversation ? (
           <ChatScreen
             conversation={conversation}
@@ -176,14 +182,35 @@ export function MessagingHub() {
             onConversationChange={setConversation}
             onBack={() => setConversation(null)}
           />
-        ) : activeTab === 'inbox' ? (
-          <MessagingInbox
-            onOpenConversation={setConversation}
-            onOperatorsChange={setOperators}
-            cache={cache}
-          />
         ) : (
-          <HubDemo />
+          <>
+            <ModuleAppBar
+              title="پیام‌رسان"
+              subtitle="گفتگوها و ارتباط زندهٔ تیم پشتیبانی"
+              icon={<MessageCircle color={tokens.color.primary} size={20} />}
+              actions={trailing}
+            />
+            <Tabs
+              items={[
+                { value: 'inbox', label: 'گفتگوها' },
+                { value: 'hub', label: 'اتصال Real-Time' },
+              ]}
+              value={activeTab}
+              onChange={(value) => {
+                setActiveTab(value)
+                setConversation(null)
+              }}
+            />
+            {activeTab === 'inbox' ? (
+              <MessagingInbox
+                onOpenConversation={setConversation}
+                onOperatorsChange={setOperators}
+                cache={cache}
+              />
+            ) : (
+              <HubDemo mode="mock" />
+            )}
+          </>
         )}
       </View>
     </HubConnectionProvider>

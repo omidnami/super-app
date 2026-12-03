@@ -18,6 +18,7 @@ jest.mock('@superapp/theme', () => ({
 jest.mock('@superapp/ui/native', () => {
   const { Pressable, Text } = jest.requireActual<typeof import('react-native')>('react-native')
   return {
+    Text,
     Button: ({ label, onPress }: { label: string; onPress: () => void }) => (
       <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}>
         <Text>{label}</Text>

@@ -142,20 +142,37 @@ describe('App shell', () => {
     expect(screen.getByRole('button', { name: /INV-2026-1108/ })).toBeInTheDocument()
   }, 20000)
 
-  it('renders UI Kit and switches between independent mini apps', async () => {
+  it('switches between independent mini apps', async () => {
     render(<App />)
 
-    expect(screen.getByRole('heading', { name: 'UI Kit' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'UI Kit' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'سلام، کاربر مهمان' })).toBeInTheDocument()
 
     fireEvent.click(screen.getAllByLabelText('پیام‌رسان')[0]!)
-    expect(await screen.findByText('محیط مستقل پیام‌رسان')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'اتصال به پیام‌رسان' })).toBeInTheDocument()
 
     fireEvent.click(screen.getAllByLabelText('مدیریت حساب')[0]!)
-    expect(await screen.findByText('محیط مستقل مدیریت حساب')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'اتصال به مدیریت حساب' })).toBeInTheDocument()
 
     fireEvent.click(screen.getAllByLabelText('سوپرآپ')[0]!)
-    expect(await screen.findByRole('heading', { name: 'UI Kit' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'سلام، کاربر مهمان' }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows the eight admin notifications and marks one read', async () => {
+    render(<App />)
+
+    expect(await screen.findByText('اعلان‌های مدیر')).toBeInTheDocument()
+    expect(screen.getByText('۴ خوانده‌نشده')).toBeInTheDocument()
+    const unread = await screen.findByRole('button', {
+      name: /سفارش جدید ثبت شد، خوانده‌نشده/,
+    })
+    fireEvent.click(unread)
+
+    expect(
+      await screen.findByRole('button', { name: /سفارش جدید ثبت شد، خوانده‌شده/ }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('۳ خوانده‌نشده')).toBeInTheDocument()
   })
 
   it('keeps service auth in memory and explains the static-only offline shell', async () => {
@@ -199,7 +216,7 @@ describe('App shell', () => {
     }
 
     fireEvent.click(sidebar.getByRole('button', { name: 'مدیریت حساب' }))
-    expect(await screen.findByText('محیط مستقل مدیریت حساب')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'اتصال به مدیریت حساب' })).toBeInTheDocument()
     expect(sidebar.getByRole('button', { name: 'مدیریت حساب' })).toHaveAttribute(
       'aria-pressed',
       'true',

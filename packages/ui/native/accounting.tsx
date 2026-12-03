@@ -1,5 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+
+import { Text } from './text'
+import ArrowDownLeft from 'lucide-react-native/icons/arrow-down-left'
+import ArrowUpRight from 'lucide-react-native/icons/arrow-up-right'
+import RefreshCw from 'lucide-react-native/icons/refresh-cw'
+import Scale from 'lucide-react-native/icons/scale'
+import Wallet from 'lucide-react-native/icons/wallet'
 import type { AccountingApi } from '@superapp/api-client'
 import type { AccountingDashboard, AccountingDocument } from '@superapp/chat-contracts'
 import {
@@ -26,7 +33,7 @@ import {
 import { EmptyState, ErrorState, OfflineBanner, Skeleton, SyncStatusBar } from './feedback'
 import { InfiniteList } from './lists'
 import { StaleDataBadge } from './chat'
-import { MetricCard } from './shop'
+import { ModulePanel, ModuleSectionTitle } from './module'
 
 export interface AccountingScreenProps {
   api: AccountingApi
@@ -116,7 +123,7 @@ function DocumentFilters({ accounting }: { accounting: ReturnType<typeof useAcco
         : undefined
       : undefined
   return (
-    <View style={{ gap: 8 }}>
+    <ModulePanel title="فیلتر اسناد مالی" caption="جستجو، نوع، وضعیت و بازهٔ زمانی">
       <SearchBar
         value={filters.search || ''}
         onChangeText={(search) => accounting.setFilters({ search })}
@@ -170,7 +177,7 @@ function DocumentFilters({ accounting }: { accounting: ReturnType<typeof useAcco
           />
         </View>
       </View>
-    </View>
+    </ModulePanel>
   )
 }
 
@@ -294,43 +301,60 @@ function AccountingDashboard({
     <ResourceState resource={resource} onRetry={onRetry}>
       {(data) => (
         <View style={{ gap: 12 }}>
-          <View style={styles.metrics}>
-            <MetricCard
-              label="مبلغ قابل دریافت"
-              value={
-                <MoneyText
-                  amount={data.total_receivable.amount}
-                  currency={data.total_receivable.currency}
-                />
-              }
-            />
-            <MetricCard
-              label="مبلغ قابل پرداخت"
-              value={
-                <MoneyText
-                  amount={data.total_payable.amount}
-                  currency={data.total_payable.currency}
-                />
-              }
-            />
-            <MetricCard
-              label="مانده فعلی"
-              value={
-                <MoneyText
-                  amount={data.current_balance.amount}
-                  currency={data.current_balance.currency}
-                />
-              }
-            />
-            <MetricCard label="تعداد اسناد" value={data.documents_count.toLocaleString('fa-IR')} />
-          </View>
           <Card>
-            <Text style={{ ...tokens.typography.title, color: tokens.color.textPrimary }}>
-              مانده حساب‌ها
+            <Text style={{ ...tokens.typography.caption, color: tokens.color.textTertiary }}>
+              مانده فعلی
             </Text>
-            <View style={{ gap: 8, marginTop: 8 }}>
+            <Text
+              style={{
+                ...tokens.typography.title,
+                color: tokens.color.textPrimary,
+                marginTop: 2,
+              }}
+            >
+              {data.current_balance.amount.toLocaleString('fa-IR')} تومان
+            </Text>
+            <View style={styles.summaryGrid}>
+              <View style={[styles.summaryItem, { backgroundColor: tokens.color.surfaceMuted }]}>
+                <Text style={{ ...tokens.typography.caption, color: tokens.color.textTertiary }}>
+                  مبلغ قابل دریافت
+                </Text>
+                <Text style={{ ...tokens.typography.body, color: tokens.color.success }}>
+                  {data.total_receivable.amount.toLocaleString('fa-IR')} تومان
+                </Text>
+              </View>
+              <View style={[styles.summaryItem, { backgroundColor: tokens.color.surfaceMuted }]}>
+                <Text style={{ ...tokens.typography.caption, color: tokens.color.textTertiary }}>
+                  مبلغ قابل پرداخت
+                </Text>
+                <Text style={{ ...tokens.typography.body, color: tokens.color.warning }}>
+                  {data.total_payable.amount.toLocaleString('fa-IR')} تومان
+                </Text>
+              </View>
+              <View style={[styles.summaryItem, { backgroundColor: tokens.color.surfaceMuted }]}>
+                <Text style={{ ...tokens.typography.caption, color: tokens.color.textTertiary }}>
+                  سند
+                </Text>
+                <Text style={{ ...tokens.typography.body, color: tokens.color.textPrimary }}>
+                  {data.documents_count.toLocaleString('fa-IR')}
+                </Text>
+              </View>
+            </View>
+          </Card>
+          <ModulePanel>
+            <ModuleSectionTitle
+              title="مانده حساب‌ها"
+              icon={<Scale color={tokens.color.textSecondary} size={17} />}
+              caption="به‌روزرسانی خودکار از پلنت"
+            />
+            <View style={{ gap: 8 }}>
               {data.balances.map((balance) => (
-                <View key={balance.account_id} style={styles.rowBetween}>
+                <View key={balance.account_id} style={styles.balanceRow}>
+                  <View
+                    style={[styles.balanceIcon, { backgroundColor: tokens.color.surfaceMuted }]}
+                  >
+                    <Wallet color={tokens.color.success} size={18} />
+                  </View>
                   <View style={{ flex: 1 }}>
                     <Text style={{ ...tokens.typography.body, color: tokens.color.textPrimary }}>
                       {balance.title}
@@ -341,7 +365,35 @@ function AccountingDashboard({
                 </View>
               ))}
             </View>
-          </Card>
+          </ModulePanel>
+          <View style={styles.insightGrid}>
+            <View style={[styles.insight, { backgroundColor: tokens.color.surface }]}>
+              <View style={[styles.insightIcon, { backgroundColor: tokens.color.surfaceMuted }]}>
+                <ArrowDownLeft color={tokens.color.success} size={18} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[styles.insightTitle, { color: tokens.color.textPrimary }]}>
+                  دریافتنی‌ها
+                </Text>
+                <Text style={[styles.insightText, { color: tokens.color.textTertiary }]}>
+                  مبالغی که باید از مشتریان دریافت شود.
+                </Text>
+              </View>
+            </View>
+            <View style={[styles.insight, { backgroundColor: tokens.color.surface }]}>
+              <View style={[styles.insightIcon, { backgroundColor: tokens.color.surfaceMuted }]}>
+                <ArrowUpRight color={tokens.color.danger} size={18} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[styles.insightTitle, { color: tokens.color.textPrimary }]}>
+                  پرداختنی‌ها
+                </Text>
+                <Text style={[styles.insightText, { color: tokens.color.textTertiary }]}>
+                  تعهدهای مالی که در بازهٔ جاری سررسید می‌شوند.
+                </Text>
+              </View>
+            </View>
+          </View>
         </View>
       )}
     </ResourceState>
@@ -397,11 +449,14 @@ function FinancialReport({ accounting }: { accounting: ReturnType<typeof useAcco
       <ResourceState resource={accounting.report} onRetry={() => void accounting.refreshReport()}>
         {(report) => (
           <View style={{ gap: 12 }}>
-            <ReportTable rows={report.rows} />
-            <View style={styles.rowBetween}>
-              <Text style={{ color: tokens.color.textTertiary }}>زمان تهیه گزارش</Text>
-              <PersianDateText value={report.generatedAt} />
-            </View>
+            <ModulePanel title="گزارش تجمیعی" caption="تهیه‌شده از اسناد مالی پلنت">
+              <ReportTable rows={report.rows} />
+              <View style={styles.rowBetween}>
+                <Text style={{ color: tokens.color.textTertiary }}>زمان تهیه گزارش</Text>
+                <PersianDateText value={report.generatedAt} />
+              </View>
+            </ModulePanel>
+            <ModuleSectionTitle title="آخرین تراکنش‌ها" caption="نمایش سریع اسناد این گزارش" />
             <TransactionList
               documents={report.items}
               onPress={(document) => void accounting.openDocument(document.id)}
@@ -525,28 +580,21 @@ export function AccountingScreen({
 
   return (
     <View style={{ gap: tokens.spacing.md }}>
-      <View style={styles.rowBetween}>
-        <View>
-          <Text style={{ ...tokens.typography.title, color: tokens.color.textPrimary }}>
-            حسابداری
-          </Text>
-          <Text style={{ ...tokens.typography.caption, color: tokens.color.textTertiary }}>
-            داده مالی فقط‌خواندنی
-          </Text>
-        </View>
-        <Badge label="بدون عملیات نوشتن" tone="neutral" />
-        <Button
-          label="به‌روزرسانی"
-          variant="secondary"
-          size="sm"
-          onPress={() => void refreshActive()}
-        />
-      </View>
       <AccountingSyncStatus resource={resource} onRetry={() => void refreshActive()} />
       <OfflineBanner
         visible={!isOnline && resource.dataSource === 'cache'}
         onRetry={() => void refreshActive()}
       />
+      <View style={styles.rowBetween}>
+        <Badge label="بدون عملیات نوشتن" tone="neutral" />
+        <Button
+          label="به‌روزرسانی"
+          variant="secondary"
+          size="sm"
+          icon={<RefreshCw color={tokens.color.textPrimary} size={14} />}
+          onPress={() => void refreshActive()}
+        />
+      </View>
       <Tabs
         items={[
           { value: 'dashboard', label: 'داشبورد' },
@@ -580,6 +628,33 @@ const styles = StyleSheet.create({
   filterRow: { flexDirection: 'row', gap: 8 },
   filterItem: { flex: 1 },
   metrics: { gap: 12 },
+  summaryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  summaryItem: { flexGrow: 1, minWidth: 100, gap: 2, padding: 10, borderRadius: 14 },
+  balanceRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
+  balanceIcon: {
+    width: 38,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+  },
+  insightGrid: { gap: 10 },
+  insight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 13,
+    borderRadius: 18,
+  },
+  insightIcon: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 13,
+  },
+  insightTitle: { fontSize: 12, fontWeight: '800', textAlign: 'right' },
+  insightText: { fontSize: 10, lineHeight: 18, textAlign: 'right' },
   tableRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  tableHeader: { borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: 8 },
+  tableHeader: { paddingBottom: 8 },
 })

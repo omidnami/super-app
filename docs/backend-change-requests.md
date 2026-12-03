@@ -117,6 +117,7 @@ APIهای فعلی:
 | CR-06 | Attachment/File/Voice API | P0 | Planet + Hub | STEP-B03 / STEP-10 |
 | CR-07 | API فقط‌خواندنی فروشگاه و حسابداری | P1 | Planet | STEP-13 / STEP-14 |
 | CR-08 | امنیت، Audit و Observability | P1 | Planet + Hub | STEP-17 |
+| CR-09 | API اعلان‌های مدیر برای خانه سوپرآپ | P1 | Planet | STEP-13 |
 
 ---
 
@@ -640,6 +641,77 @@ Planet قبلاً موارد زیر را دارد:
 
 ---
 
+## CR-09 — API اعلان‌های مدیر برای خانه سوپرآپ
+
+### مشکل
+
+خانه سوپرآپ باید آخرین ۸ اعلان مدیر را نمایش دهد؛ اما Endpoint فعلی Planet در `admin/notifications/recent` پشت `auth:admin` و Session اینرتیا است. PWA و اپ موبایل با Access Token مستقل سرویس مدیریت حساب کار می‌کنند و Session پنل Admin را در اختیار ندارند. استفاده مستقیم از Endpoint فعلی یا افشای Session ادمین در Client مجاز نیست.
+
+تا آماده‌شدن این API، اپ با Mock کار می‌کند و رفتار خوانده/خوانده‌نشده را کامل نشان می‌دهد.
+
+### APIهای موردنیاز
+
+| متد | مسیر | کاربرد |
+|---|---|---|
+| GET | `/api/v1/account/notifications/recent` | آخرین ۸ اعلان + شمارش‌ها |
+| PATCH | `/api/v1/account/notifications/seen` | ثبت مشاهده اعلان‌های نمایش‌داده‌شده |
+| PATCH | `/api/v1/account/notifications/{notification}/read` | ثبت خواندن یک اعلان |
+
+### قرارداد پاسخ
+
+`GET /recent`:
+
+```json
+{
+  "items": [
+    {
+      "id": "01JADMIN00000000000000001",
+      "code": "order.created",
+      "title": "سفارش جدید ثبت شد",
+      "body": "سفارش #TK-1008 ثبت شد.",
+      "priority": "important",
+      "action_url": null,
+      "created_at": "2026-12-01T09:00:00.000Z",
+      "seen_at": null,
+      "read_at": null
+    }
+  ],
+  "unseen_count": 4,
+  "unread_count": 4
+}
+```
+
+`PATCH /seen` با Body زیر و پاسخ `{ "marked_count": 1, "unseen_count": 3 }`:
+
+```json
+{ "ids": ["01JADMIN00000000000000001"] }
+```
+
+`PATCH /{notification}/read` همان قالب `{ item, unseen_count, unread_count }` را برمی‌گرداند.
+
+### قواعد
+
+- احراز هویت با Bearer Token مستقل سرویس مدیریت حساب؛ بدون Session پنل Admin.
+- فقط اعلان‌های همان ادمین/پروژه برگردد؛ نه اعلان ادمین دیگر.
+- `priority` یکی از `normal`، `important` یا `urgent` باشد.
+- `seen_at` هنگام نمایش و `read_at` هنگام باز کردن اعلان ثبت شود؛ هر دو nullable باشند.
+- `marked_count` فقط اعلان‌هایی را بشمارد که واقعاً از unseen به seen تغییر کرده‌اند.
+- `PATCH read` idempotent باشد و خواندن دوباره، خطا یا تغییر ناخواسته ایجاد نکند.
+- پاسخ‌ها `Cache-Control: private, no-store` داشته باشند.
+- CORS برای Originهای PWA مجاز باشد.
+- `action_url` فقط `http` یا `https` باشد و در Client قبل از باز کردن اعتبارسنجی شود.
+- حداکثر تعداد اعلان‌های اخیر ۸ باشد؛ شمارش‌ها مستقل از این محدودیت محاسبه شوند.
+
+### معیار پذیرش
+
+- کارت خانه سوپرآپ آخرین ۸ اعلان را با وضعیت خوانده/خوانده‌نشده و اولویت نشان می‌دهد.
+- کلیک روی اعلان، آن را خوانده می‌کند و شمارش `unread_count` کاهش می‌یابد.
+- اعلان‌های ادمین دیگر یا پروژه دیگر در پاسخ دیده نمی‌شوند.
+- بدون Token یا با Token منقضی، پاسخ 401/403 کنترل‌شده برمی‌گردد.
+- Mock و Planet از یک قرارداد TypeScript واحد استفاده می‌کنند.
+
+---
+
 ## ۵. مدل خطای پیشنهادی
 
 ```json
@@ -711,7 +783,8 @@ Planet قبلاً موارد زیر را دارد:
 5. **CR-06:** Attachment/File/Voice API
 6. **CR-05:** سطوح پشتیبانی و Assignment
 7. **CR-07:** APIهای فروشگاه و حسابداری
-8. **CR-08:** Hardening و Observability
+8. **CR-09:** API اعلان‌های مدیر
+9. **CR-08:** Hardening و Observability
 
 ---
 

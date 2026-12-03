@@ -58,7 +58,7 @@ export function UiKitGallery() {
   return (
     <div className="ui-kit-gallery" data-testid="ui-kit-gallery">
       <header className="gallery-header">
-        <h1>UI Kit</h1>
+        <h2>UI Kit</h2>
         <p>نمونه کامپوننت‌های قابل‌استفاده مجدد</p>
       </header>
 

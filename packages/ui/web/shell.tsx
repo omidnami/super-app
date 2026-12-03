@@ -1,6 +1,9 @@
+import { ChevronLeft, Home, MessageCircle, Sparkles, UserRound } from 'lucide-react'
 import { useTheme } from '@superapp/theme'
+import layout from '../src/shell-layout.json'
 import { DEFAULT_NAVIGATION_ITEMS, moduleColor, moduleOnColor } from '../src/module'
 import type {
+  ActionBarProps,
   DesktopSidebarProps,
   HeaderProps,
   MiniAppHeaderProps,
@@ -52,6 +55,87 @@ export function MiniAppHeader({ module, title, subtitle, trailing }: MiniAppHead
   )
 }
 
+function navigationIcon(module: string, size: number, color: string) {
+  if (module === 'superapp') return <Home size={size} color={color} />
+  if (module === 'messaging') return <MessageCircle size={size} color={color} />
+  return <UserRound size={size} color={color} />
+}
+
+export function ActionBar({
+  brandName = 'سوپرآپ',
+  brandTagline = 'SuperApp',
+  profileName = 'کاربر مهمان',
+  profileRole = 'مدیر سیستم',
+  onBrandPress,
+  onProfilePress,
+}: ActionBarProps) {
+  const { tokens } = useTheme()
+  const brand = (
+    <>
+      <span
+        className="ui-action-bar-logo"
+        style={{
+          background: `linear-gradient(135deg, ${layout.brand.gradient.join(', ')})`,
+          width: layout.brand.logoSize,
+          height: layout.brand.logoSize,
+        }}
+      >
+        <Sparkles size={Math.round(layout.brand.logoSize * 0.5)} color="#FFFFFF" />
+      </span>
+      <span className="ui-action-bar-brand-copy">
+        <strong style={{ color: tokens.color.textPrimary }}>{brandName}</strong>
+        <small style={{ color: tokens.color.textTertiary }}>{brandTagline}</small>
+      </span>
+    </>
+  )
+  return (
+    <header
+      className="ui-action-bar"
+      style={{
+        borderRadius: layout.actionBar.radius,
+        marginInline: layout.actionBar.margin,
+        marginTop: `calc(${layout.actionBar.margin}px + env(safe-area-inset-top))`,
+        marginBottom: 0,
+      }}
+    >
+      {onBrandPress ? (
+        <button
+          type="button"
+          className="ui-action-bar-brand"
+          aria-label={`${brandName}، صفحه اصلی`}
+          onClick={onBrandPress}
+        >
+          {brand}
+        </button>
+      ) : (
+        <div className="ui-action-bar-brand">{brand}</div>
+      )}
+      <div className="ui-action-bar-spacer" />
+      <button
+        type="button"
+        className="ui-action-bar-profile"
+        aria-label={`حساب کاربری ${profileName}`}
+        onClick={onProfilePress}
+      >
+        <span
+          className="ui-action-bar-avatar"
+          style={{
+            background: tokens.color.surfaceMuted,
+            color: tokens.color.textPrimary,
+          }}
+        >
+          {profileName.slice(0, 1)}
+        </span>
+        <span className="ui-action-bar-profile-copy">
+          <strong style={{ color: tokens.color.textPrimary }}>{profileName}</strong>
+          <small style={{ color: tokens.color.textTertiary }}>{profileRole}</small>
+        </span>
+        <ChevronLeft size={16} color={tokens.color.textTertiary} />
+      </button>
+    </header>
+  )
+}
+
 export function MobileNavigation({
   activeModule,
   onModuleChange,
@@ -62,30 +146,60 @@ export function MobileNavigation({
     <nav
       className="ui-mobile-nav"
       aria-label="ناوبری اصلی"
-      style={{ background: tokens.color.surface, borderTopColor: tokens.color.border }}
+      style={{
+        borderRadius: layout.bottomNavigation.radius,
+      }}
     >
       {items.map((item) => {
         const selected = item.module === activeModule
         const color = moduleColor(tokens, item.module)
+        const center = item.module === 'messaging'
+        const currentColor = center ? layout.brand.accent : color
+        const iconSize = center
+          ? layout.bottomNavigation.centerIconSize
+          : layout.bottomNavigation.sideIconSize
+        const targetSize = center
+          ? layout.bottomNavigation.centerTargetSize
+          : layout.bottomNavigation.sideTargetSize
         return (
           <button
             key={item.module}
             type="button"
+            className={center ? 'ui-mobile-nav-item ui-mobile-nav-center' : 'ui-mobile-nav-item'}
             aria-label={item.label}
             aria-pressed={selected}
             onClick={() => onModuleChange(item.module)}
+            style={{ borderRadius: layout.bottomNavigation.itemRadius }}
           >
             <span
               className="ui-nav-icon"
               style={{
-                background: selected ? color : tokens.color.surfaceMuted,
-                color: selected ? moduleOnColor(tokens, item.module) : tokens.color.textTertiary,
+                background: center || selected ? currentColor : tokens.color.surfaceMuted,
+                color:
+                  center || selected
+                    ? center
+                      ? '#FFFFFF'
+                      : moduleOnColor(tokens, item.module)
+                    : tokens.color.textTertiary,
+                width: targetSize,
+                height: targetSize,
+                border: 0,
+                borderRadius: center
+                  ? layout.bottomNavigation.itemRadius + 2
+                  : layout.bottomNavigation.itemRadius,
               }}
             >
-              {item.label.slice(0, 1)}
+              {navigationIcon(item.module, iconSize, 'currentColor')}
             </span>
             <span
-              style={{ color: selected ? tokens.color.textPrimary : tokens.color.textTertiary }}
+              style={{
+                color: center
+                  ? currentColor
+                  : selected
+                    ? tokens.color.textPrimary
+                    : tokens.color.textTertiary,
+                fontSize: layout.bottomNavigation.labelFontSize,
+              }}
             >
               {item.label}
             </span>
@@ -107,7 +221,7 @@ export function DesktopSidebar({
     <nav
       className="ui-sidebar"
       aria-label="ناوبری جانبی"
-      style={{ background: tokens.color.surface, borderLeftColor: tokens.color.border }}
+      style={{ background: tokens.color.surface }}
     >
       <strong style={{ color: tokens.color.textPrimary }}>{title}</strong>
       {items.map((item) => {
@@ -128,7 +242,7 @@ export function DesktopSidebar({
                 color: moduleOnColor(tokens, item.module),
               }}
             >
-              {item.label.slice(0, 1)}
+              {navigationIcon(item.module, 22, 'currentColor')}
             </span>
             <span
               style={{ color: selected ? tokens.color.textPrimary : tokens.color.textSecondary }}
@@ -147,17 +261,22 @@ export function MiniAppShell({
   title,
   subtitle,
   children,
+  appBar,
   navigation,
   mobileNavigation,
+  showHeader = true,
   trailing,
 }: MiniAppShellProps) {
   const { tokens } = useTheme()
   return (
-    <div className="ui-shell" style={{ background: tokens.color.background }}>
+    <div className={`ui-shell ui-shell-${module}`} style={{ background: tokens.color.background }}>
+      {appBar}
       <div className="ui-shell-row">
         {navigation}
         <div className="ui-shell-content">
-          <MiniAppHeader module={module} title={title} subtitle={subtitle} trailing={trailing} />
+          {showHeader ? (
+            <MiniAppHeader module={module} title={title} subtitle={subtitle} trailing={trailing} />
+          ) : null}
           <div className="ui-shell-body">{children}</div>
         </div>
       </div>
@@ -184,6 +303,17 @@ export function AppShell({
       module={module}
       title={title}
       subtitle={subtitle}
+      showHeader={false}
+      appBar={
+        <ActionBar
+          brandName="سوپرآپ"
+          brandTagline="SuperApp"
+          profileName="کاربر مهمان"
+          profileRole="مدیر سیستم"
+          onBrandPress={() => onModuleChange('superapp')}
+          onProfilePress={() => onModuleChange('account')}
+        />
+      }
       navigation={<DesktopSidebar activeModule={activeModule} onModuleChange={onModuleChange} />}
       mobileNavigation={
         <MobileNavigation activeModule={activeModule} onModuleChange={onModuleChange} />

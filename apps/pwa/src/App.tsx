@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { createMockAuthAdapter } from '@superapp/auth'
+import { useAdminNotifications } from '@superapp/notification-inbox'
 import { ServiceAuthBoundary, ServiceSessionProvider } from '@superapp/ui'
-import { AppShell, Card } from '@superapp/ui/web'
+import { AppShell, DashboardHome } from '@superapp/ui/web'
 import { pwaAuthStorage } from './auth/storage'
 import { AuthDemo } from './components/AuthDemo'
 import { MessagingHub } from './components/HubDemo'
 import { AccountShop } from './components/ShopDemo'
 import { AppThemeProvider } from './theme/AppThemeProvider'
-import { ThemeGallery } from './components/ThemeGallery'
-import { UiKitGallery } from './components/UiKitGallery'
 import { PwaOfflineBanner } from './components/PwaOfflineBanner'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
 import { ReleaseModeNotice } from './components/ReleaseModeNotice'
 import { ServiceLogoutButton } from './components/ServiceLogoutButton'
 import { pwaReleaseMode } from './config/release'
 import { useOnlineStatus } from './hooks/useOnlineStatus'
+import { notificationApi } from './notifications/api'
 
 const authAdapter = createMockAuthAdapter()
 
@@ -24,35 +24,23 @@ const moduleMeta = {
   account: { title: 'مدیریت حساب', subtitle: 'محیط مستقل مدیریت حساب' },
 }
 
-function OnlinePwaOverview() {
-  return (
-    <Card>
-      <h2>PWA آنلاین</h2>
-      <p>
-        گفتگو، فروشگاه و حسابداری فقط هنگام اتصال خوانده می‌شوند و دادهٔ کسب‌وکار در مرورگر Cache
-        نمی‌شود. CRM شخصی و آفلاین در اپ موبایل باقی می‌ماند.
-      </p>
-    </Card>
-  )
-}
-
 export default function App() {
   const [activeModule, setActiveModule] = useState<keyof typeof moduleMeta>('superapp')
-  const [galleryTab, setGalleryTab] = useState('ui')
   const isOnline = useOnlineStatus()
   const meta = moduleMeta[activeModule]
   const previousModule = useRef(activeModule)
   const mainContentRef = useRef<HTMLElement>(null)
-  const themeContentRef = useRef<HTMLDivElement>(null)
-  const isThemeGallery = activeModule === 'superapp' && galleryTab === 'theme'
+  const notifications = useAdminNotifications({
+    api: notificationApi,
+    enabled: activeModule === 'superapp',
+  })
 
   useEffect(() => {
     document.title = activeModule === 'superapp' ? 'سوپرآپ' : `${meta.title} | سوپرآپ`
     if (previousModule.current === activeModule) return
     previousModule.current = activeModule
-    const content = isThemeGallery ? themeContentRef.current : mainContentRef.current
-    content?.focus()
-  }, [activeModule, isThemeGallery, meta.title])
+    mainContentRef.current?.focus()
+  }, [activeModule, meta.title])
 
   if (pwaReleaseMode === 'blocked') {
     return (
@@ -65,23 +53,24 @@ export default function App() {
   const routeContent =
     activeModule === 'superapp' ? (
       <AppErrorBoundary resetKey="superapp">
-        <OnlinePwaOverview />
-        <div className="pwa-view-switcher" role="group" aria-label="نمای گالری">
-          {[
-            { value: 'ui', label: 'UI Kit' },
-            { value: 'theme', label: 'Theme' },
-          ].map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              aria-pressed={galleryTab === item.value}
-              onClick={() => setGalleryTab(item.value)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-        {galleryTab === 'ui' ? <UiKitGallery /> : <ThemeGallery />}
+        <DashboardHome
+          onOpenShop={() => setActiveModule('account')}
+          onOpenAccounting={() => setActiveModule('account')}
+          onOpenSettings={() => setActiveModule('account')}
+          onOpenMessaging={() => setActiveModule('messaging')}
+          onOpenCrm={() => undefined}
+          notifications={{
+            items: notifications.items,
+            status: notifications.status,
+            error: notifications.error,
+            unreadCount: notifications.unreadCount,
+            isRefreshing: notifications.isRefreshing,
+            onRefresh: notifications.refresh,
+            onOpen: (notification) => {
+              void notifications.markRead(notification.id)
+            },
+          }}
+        />
       </AppErrorBoundary>
     ) : (
       <ServiceSessionProvider
@@ -91,17 +80,19 @@ export default function App() {
         adapter={authAdapter}
       >
         <ServiceAuthBoundary fallback={<AuthDemo />}>
-          <ServiceLogoutButton />
           <AppErrorBoundary resetKey={activeModule}>
-            {activeModule === 'messaging' ? <MessagingHub /> : <AccountShop />}
+            {activeModule === 'messaging' ? (
+              <MessagingHub trailing={<ServiceLogoutButton />} />
+            ) : (
+              <AccountShop trailing={<ServiceLogoutButton />} />
+            )}
           </AppErrorBoundary>
         </ServiceAuthBoundary>
       </ServiceSessionProvider>
     )
 
   const focusRouteContent = () => {
-    const content = isThemeGallery ? themeContentRef.current : mainContentRef.current
-    content?.focus()
+    mainContentRef.current?.focus()
   }
 
   return (
@@ -117,31 +108,18 @@ export default function App() {
         subtitle={meta.subtitle}
       >
         <PwaOfflineBanner isOnline={isOnline} />
-        {isThemeGallery ? (
-          <div
-            ref={themeContentRef}
-            id="main-content"
-            className="pwa-route-content"
-            role="region"
-            aria-label={meta.title}
-            tabIndex={-1}
-          >
-            {routeContent}
-          </div>
-        ) : (
-          <main
-            ref={mainContentRef}
-            id="main-content"
-            className="pwa-route-content"
-            aria-label={meta.title}
-            tabIndex={-1}
-          >
-            {activeModule !== 'superapp' ? (
-              <h1 className="pwa-visually-hidden">{meta.title}</h1>
-            ) : null}
-            {routeContent}
-          </main>
-        )}
+        <main
+          ref={mainContentRef}
+          id="main-content"
+          className="pwa-route-content"
+          aria-label={meta.title}
+          tabIndex={-1}
+        >
+          {activeModule !== 'superapp' ? (
+            <h1 className="pwa-visually-hidden">{meta.title}</h1>
+          ) : null}
+          {routeContent}
+        </main>
       </AppShell>
     </AppThemeProvider>
   )

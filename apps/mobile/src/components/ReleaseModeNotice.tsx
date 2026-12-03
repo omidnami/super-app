@@ -1,4 +1,6 @@
-import { Text, View } from 'react-native'
+import { View } from 'react-native'
+
+import { Text } from '@superapp/ui/native'
 import { useTheme } from '@superapp/theme'
 import { Card } from '@superapp/ui/native'
 

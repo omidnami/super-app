@@ -153,7 +153,7 @@ export function TextField({
         placeholder={placeholder}
         onChange={(event) => onChangeText(event.target.value)}
         style={{
-          background: tokens.color.surface,
+          background: tokens.color.surfaceMuted,
           color: tokens.color.textPrimary,
           borderColor: error ? tokens.color.danger : tokens.color.border,
           borderRadius: tokens.radius.md,
@@ -236,7 +236,7 @@ export function Select({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         style={{
-          background: tokens.color.surface,
+          background: tokens.color.surfaceMuted,
           color: value ? tokens.color.textPrimary : tokens.color.textTertiary,
           borderColor: error ? tokens.color.danger : tokens.color.border,
           borderRadius: tokens.radius.md,
@@ -275,7 +275,7 @@ export function DatePicker({ label, value, onChange, placeholder }: DatePickerPr
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
         style={{
-          background: tokens.color.surface,
+          background: tokens.color.surfaceMuted,
           color: tokens.color.textPrimary,
           borderColor: tokens.color.border,
           borderRadius: tokens.radius.md,
@@ -321,8 +321,8 @@ export function Tabs<T extends string>({ items, value, onChange }: TabsProps<T>)
             aria-selected={selected}
             onClick={() => onChange(item.value)}
             style={{
-              color: selected ? tokens.color.primary : tokens.color.textSecondary,
-              borderBottomColor: selected ? tokens.color.primary : 'transparent',
+              color: selected ? tokens.color.onPrimary : tokens.color.textSecondary,
+              background: selected ? tokens.color.primary : 'transparent',
             }}
           >
             {item.label}

@@ -1,5 +1,7 @@
 import { Component, Fragment, type ReactNode } from 'react'
-import { Text, View } from 'react-native'
+import { View } from 'react-native'
+
+import { Text } from '@superapp/ui/native'
 import { useTheme } from '@superapp/theme'
 import { Button } from '@superapp/ui/native'
 import { AppThemeProvider } from '../theme/AppThemeProvider'

@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals'
 import { fireEvent, render, waitFor, type RenderResult } from '@testing-library/react-native'
 import type { ReactNode } from 'react'
-import { AccessibilityInfo } from 'react-native'
+import { AccessibilityInfo, StyleSheet } from 'react-native'
 import { createThemeTokens } from '@superapp/design-tokens'
 import { ThemeProvider } from '@superapp/theme'
-import { moduleOnColor } from '../../../../packages/ui/src/module'
+import { moduleColor } from '../../../../packages/ui/src/module'
 import {
   EmptyState,
   ErrorState,
@@ -64,12 +64,15 @@ describe('native shell and feedback accessibility', () => {
     )
 
     expect(elementsWithRole(view, 'navigation')[0]?.props.accessibilityLabel).toBe('ناوبری اصلی')
-    expect(view.getByText('سوپرآپ').props.style).toEqual(
-      expect.objectContaining({ color: tokens.color.textPrimary }),
+    expect(StyleSheet.flatten(view.getByText('سوپرآپ').props.style)).toEqual(
+      expect.objectContaining({ color: tokens.color.textPrimary, fontFamily: 'Vazirmatn' }),
     )
-    expect(view.getByText('س').props.style).toEqual(
-      expect.objectContaining({ color: moduleOnColor(tokens, 'superapp') }),
-    )
+    const selectedIconBackground = moduleColor(tokens, 'superapp')
+    const selectedIconContainer = view.container.queryAll((element) => {
+      const style = StyleSheet.flatten(element.props.style || {})
+      return style.backgroundColor === selectedIconBackground
+    })
+    expect(selectedIconContainer.length).toBeGreaterThan(0)
   })
 
   it('exposes empty and error feedback as polite status and assertive alert live regions', async () => {

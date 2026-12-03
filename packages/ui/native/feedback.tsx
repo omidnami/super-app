@@ -1,4 +1,6 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
+
+import { Text } from './text'
 import { readableOnColor } from '@superapp/design-tokens'
 import { useTheme } from '@superapp/theme'
 import { formatPersianDateTime } from '../src/format'
@@ -53,7 +55,7 @@ export function ErrorState({
       style={[
         styles.center,
         styles.errorBox,
-        { borderColor: tokens.color.danger, borderRadius: tokens.radius.lg },
+        { backgroundColor: tokens.color.surfaceMuted, borderRadius: tokens.radius.lg },
       ]}
     >
       <Text style={[styles.title, { color: tokens.color.danger }]}>{title}</Text>
@@ -65,7 +67,7 @@ export function ErrorState({
           onPress={onRetry}
           style={[
             styles.action,
-            { borderColor: tokens.color.danger, borderRadius: tokens.radius.md },
+            { backgroundColor: tokens.color.surface, borderRadius: tokens.radius.md },
           ]}
         >
           <Text style={{ color: tokens.color.danger }}>{retryLabel}</Text>
@@ -141,7 +143,10 @@ export function SyncStatusBar({ status, lastSyncedAt, onPress }: SyncStatusBarPr
       role="status"
       accessibilityLiveRegion="polite"
       accessibilityState={{ busy: status === 'syncing' }}
-      style={[styles.syncBar, { borderColor: tokens.color.border, borderRadius: tokens.radius.md }]}
+      style={[
+        styles.syncBar,
+        { backgroundColor: tokens.color.surfaceMuted, borderRadius: tokens.radius.md },
+      ]}
     >
       {status === 'syncing' ? (
         <ActivityIndicator size="small" color={color} />
@@ -202,10 +207,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
     marginTop: 8,
   },
-  errorBox: { borderWidth: 1 },
+  errorBox: {},
   skeleton: { opacity: 0.7 },
   banner: {
     minHeight: 40,
@@ -218,7 +222,6 @@ const styles = StyleSheet.create({
   bannerAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
   syncBar: {
     minHeight: 40,
-    borderWidth: 1,
     paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',

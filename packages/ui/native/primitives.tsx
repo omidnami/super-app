@@ -5,11 +5,11 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
   type AccessibilityState,
 } from 'react-native'
+
+import { Text, TextInput } from './text'
 import { useTheme } from '@superapp/theme'
 import { readableOnColor, type ThemeTokens } from '@superapp/design-tokens'
 import { formatMoney, formatPersianDate } from '../src/format'
@@ -168,7 +168,7 @@ export function TextField({
         style={[
           styles.input,
           {
-            backgroundColor: tokens.color.surface,
+            backgroundColor: tokens.color.surfaceMuted,
             borderColor: error ? tokens.color.danger : tokens.color.border,
             borderRadius: tokens.radius.md,
             color: tokens.color.textPrimary,
@@ -255,7 +255,7 @@ export function Select({
         style={[
           styles.input,
           {
-            backgroundColor: tokens.color.surface,
+            backgroundColor: tokens.color.surfaceMuted,
             borderColor: error ? tokens.color.danger : tokens.color.border,
             borderRadius: tokens.radius.md,
           },
@@ -370,10 +370,7 @@ export function Tabs<T extends string>({ items, value, onChange }: TabsProps<T>)
             accessibilityLabel={item.label}
             accessibilityState={{ selected }}
             onPress={() => onChange(item.value)}
-            style={[
-              styles.tab,
-              { borderBottomColor: selected ? tokens.color.primary : 'transparent' },
-            ]}
+            style={[styles.tab, selected ? { backgroundColor: tokens.color.surfaceMuted } : null]}
           >
             <Text style={{ color: selected ? tokens.color.primary : tokens.color.textSecondary }}>
               {item.label}
@@ -511,7 +508,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderWidth: 1,
   },
   buttonText: { fontWeight: '700', textAlign: 'center' },
   iconButton: {
@@ -519,12 +515,10 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
   },
   label: { fontSize: 12 },
   input: {
     minHeight: 44,
-    borderWidth: 1,
     paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
@@ -533,7 +527,6 @@ const styles = StyleSheet.create({
   helper: { fontSize: 11 },
   searchBar: {
     minHeight: 44,
-    borderWidth: 1,
     paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
@@ -548,9 +541,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  chip: { minHeight: 36, paddingHorizontal: 14, justifyContent: 'center', borderWidth: 1 },
+  chip: { minHeight: 36, paddingHorizontal: 14, justifyContent: 'center' },
   tabsRow: { gap: 4 },
   tab: {
     minHeight: 44,
@@ -558,15 +550,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    borderBottomWidth: 2,
+    borderRadius: 999,
   },
   tabBadge: { fontSize: 10 },
-  card: { borderWidth: 1 },
+  card: {},
   listItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   listItemContent: { flex: 1, gap: 2 },
   avatar: { alignItems: 'center', justifyContent: 'center' },

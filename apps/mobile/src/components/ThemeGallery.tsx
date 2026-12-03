@@ -1,4 +1,6 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
+
+import { Text } from '@superapp/ui/native'
 import { APP_NAME } from '@superapp/domain'
 import type { ColorTokens, ThemeTokens } from '@superapp/design-tokens'
 import { useTheme } from '@superapp/theme'
@@ -181,7 +183,6 @@ function createStyles(tokens: ThemeTokens) {
       padding: tokens.spacing.lg,
       backgroundColor: tokens.color.surface,
       borderRadius: tokens.radius.lg,
-      borderWidth: 1,
       borderColor: tokens.color.border,
       gap: tokens.spacing.md,
     },
@@ -202,7 +203,6 @@ function createStyles(tokens: ThemeTokens) {
     colorBox: {
       height: 44,
       borderRadius: tokens.radius.sm,
-      borderWidth: 1,
       borderColor: tokens.color.border,
     },
     swatchLabel: {
@@ -258,7 +258,7 @@ function createStyles(tokens: ThemeTokens) {
     radiusBox: {
       width: 42,
       height: 42,
-      borderWidth: 2,
+      backgroundColor: tokens.color.surfaceMuted,
     },
     elevationRow: {
       flexDirection: 'row',

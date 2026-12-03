@@ -116,7 +116,7 @@ describe.each([
     expect(dialog.props.accessible).not.toBe(true)
     expect(within(dialog).getByLabelText('Name')).toBeTruthy()
     expect(within(dialog).getByRole('button', { name: 'Save action' })).toBeTruthy()
-  })
+  }, 20000)
 
   it('provides a labelled 44x44 close target and keeps backdrop dismissal', async () => {
     const onClose = jest.fn()

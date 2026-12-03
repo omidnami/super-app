@@ -1,4 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { ChevronRight, SendHorizontal } from 'lucide-react'
 import type { ConversationApi } from '@superapp/api-client'
 import type {
   Attachment,
@@ -12,7 +13,7 @@ import { type MessageCache, useChat, useConversationActions } from '@superapp/ch
 import { assigneeName, conversationTitle, SUPPORT_LEVEL_LABELS } from '@superapp/conversation-inbox'
 import { canSendVoice, formatFileSize, useMediaUpload, type MediaFile } from '@superapp/media'
 import { useTheme } from '@superapp/theme'
-import { Badge, Button } from './primitives'
+import { Avatar, Badge, Button } from './primitives'
 import { AttachmentPicker, FileBubble, UploadProgress, VoiceRecorder } from './media'
 import {
   AssignmentSheet,
@@ -90,6 +91,7 @@ export function EmojiButton({ onSelect }: { onSelect: (emoji: string) => void })
         variant="ghost"
         size="sm"
         accessibilityLabel="افزودن ایموجی"
+        icon={<span aria-hidden="true">🙂</span>}
         onPress={() => setOpen((value) => !value)}
       />
       {open ? (
@@ -123,6 +125,8 @@ export function MessageComposer({
   disabled,
   sending,
   allowEmpty = false,
+  leading,
+  trailing,
 }: {
   value: string
   onChangeText: (value: string) => void
@@ -130,6 +134,8 @@ export function MessageComposer({
   disabled: boolean
   sending: boolean
   allowEmpty?: boolean
+  leading?: ReactNode
+  trailing?: ReactNode
 }) {
   const { tokens } = useTheme()
   const tooLong = value.length > 4000
@@ -140,6 +146,7 @@ export function MessageComposer({
   return (
     <div className="chat-composer" style={{ borderTopColor: tokens.color.border }}>
       <div className="chat-composer-row">
+        {leading}
         <EmojiButton onSelect={(emoji) => onChangeText(`${value}${emoji}`)} />
         <textarea
           id={composerId}
@@ -165,6 +172,7 @@ export function MessageComposer({
             color: tokens.color.textPrimary,
           }}
         />
+        {trailing}
         <button
           type="button"
           className="ui-button chat-send-button"
@@ -187,7 +195,9 @@ export function MessageComposer({
               aria-hidden="true"
               style={{ borderColor: tokens.color.onPrimary, borderTopColor: 'transparent' }}
             />
-          ) : null}
+          ) : (
+            <SendHorizontal size={18} aria-hidden="true" />
+          )}
           <span>ارسال</span>
         </button>
       </div>
@@ -234,8 +244,10 @@ export function ChatBubble({
       aria-label={`${own ? 'شما' : 'مشتری'}: ${contentLabel}`}
       className={`chat-bubble ${own ? 'chat-bubble-own' : ''}`}
       style={{
-        background: own ? tokens.color.primary : tokens.color.surfaceMuted,
-        color: own ? tokens.color.onPrimary : tokens.color.textPrimary,
+        background: own
+          ? `color-mix(in srgb, ${tokens.color.primary} 16%, ${tokens.color.surface})`
+          : tokens.color.surface,
+        color: tokens.color.textPrimary,
         borderRadius: tokens.radius.lg,
       }}
     >
@@ -253,7 +265,7 @@ export function ChatBubble({
       ) : null}
       <div className="chat-bubble-meta">
         <span style={{ opacity: 0.8 }}>{time}</span>
-        {own ? <MessageStatus status={message.delivery_status} inverse /> : null}
+        {own ? <MessageStatus status={message.delivery_status} /> : null}
       </div>
     </article>
   )
@@ -390,21 +402,29 @@ export function ChatScreen({
 
   return (
     <section className="chat-screen" aria-label="صفحه گفتگو">
-      <header className="chat-header" style={{ borderBottomColor: tokens.color.border }}>
-        <Button label="بازگشت" variant="secondary" size="sm" onPress={onBack} />
+      <header className="chat-header">
+        <button type="button" className="chat-back" aria-label="بازگشت" onClick={onBack}>
+          <ChevronRight size={23} />
+        </button>
+        <Avatar
+          label={conversation.customer.initials || conversationTitle(conversation)}
+          size="lg"
+        />
         <div className="chat-heading">
           <h2>{conversationTitle(conversation)}</h2>
           <span style={{ color: tokens.color.textTertiary }}>
             {SUPPORT_LEVEL_LABELS[actions.conversation.support_level]} ·{' '}
             {assigneeName(actions.conversation)}
           </span>
-          <SupportLevelBadge level={actions.conversation.support_level} />
+          <div className="chat-heading-badges">
+            <SupportLevelBadge level={actions.conversation.support_level} />
+            <Badge
+              label={chat.isOffline ? 'قطع' : 'متصل'}
+              tone={chat.isOffline ? 'warning' : 'success'}
+            />
+            <StaleDataBadge stale={chat.isStale} />
+          </div>
         </div>
-        <Badge
-          label={chat.isOffline ? 'قطع' : 'متصل'}
-          tone={chat.isOffline ? 'warning' : 'success'}
-        />
-        <StaleDataBadge stale={chat.isStale} />
       </header>
       <SyncStatusBar
         status={chat.syncStatus}
@@ -470,49 +490,40 @@ export function ChatScreen({
 
       {canWrite ? (
         <>
-          <div className="chat-media-controls">
-            <div className="chat-media-buttons">
-              <AttachmentPicker
-                disabled={chat.isOffline || upload.status === 'uploading'}
-                onSelect={selectPendingFile}
-                onError={(error) => setMediaError(error.message)}
-              />
-              {canSendVoice(conversation.source) ? (
-                <VoiceRecorder
-                  disabled={chat.isOffline || upload.status === 'uploading'}
-                  onRecorded={selectPendingFile}
-                />
-              ) : null}
-            </div>
-            <UploadProgress
-              status={upload.status}
-              progress={upload.progress}
-              error={upload.error || mediaError || undefined}
-              onCancel={upload.cancel}
-              onRetry={() => {
-                if (canWriteRef.current) void upload.retry()
-              }}
-            />
-            {pendingFile ? (
-              <div className="chat-pending-file" style={{ borderColor: tokens.color.border }}>
-                <span>
-                  {pendingFile.name} · {formatFileSize(pendingFile.size)}
-                </span>
-                <Button
-                  label="حذف"
-                  variant="ghost"
-                  size="sm"
-                  disabled={upload.status === 'uploading'}
-                  onPress={() => {
-                    setPendingFile(null)
-                    setReadyAttachment(null)
-                    setSendingMutationId(null)
-                    resetUpload()
+          {upload.status !== 'idle' || upload.error || mediaError || pendingFile ? (
+            <div className="chat-media-controls">
+              {upload.status !== 'idle' || upload.error || mediaError ? (
+                <UploadProgress
+                  status={upload.status}
+                  progress={upload.progress}
+                  error={upload.error || mediaError || undefined}
+                  onCancel={upload.cancel}
+                  onRetry={() => {
+                    if (canWriteRef.current) void upload.retry()
                   }}
                 />
-              </div>
-            ) : null}
-          </div>
+              ) : null}
+              {pendingFile ? (
+                <div className="chat-pending-file" style={{ borderColor: tokens.color.border }}>
+                  <span>
+                    {pendingFile.name} · {formatFileSize(pendingFile.size)}
+                  </span>
+                  <Button
+                    label="حذف"
+                    variant="ghost"
+                    size="sm"
+                    disabled={upload.status === 'uploading'}
+                    onPress={() => {
+                      setPendingFile(null)
+                      setReadyAttachment(null)
+                      setSendingMutationId(null)
+                      resetUpload()
+                    }}
+                  />
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
           <MessageComposer
             value={text}
@@ -521,6 +532,21 @@ export function ChatScreen({
             disabled={chat.isOffline}
             sending={chat.isSending || upload.status === 'uploading'}
             allowEmpty={Boolean(pendingFile)}
+            leading={
+              <AttachmentPicker
+                disabled={chat.isOffline || upload.status === 'uploading'}
+                onSelect={selectPendingFile}
+                onError={(error) => setMediaError(error.message)}
+              />
+            }
+            trailing={
+              canSendVoice(conversation.source) ? (
+                <VoiceRecorder
+                  disabled={chat.isOffline || upload.status === 'uploading'}
+                  onRecorded={selectPendingFile}
+                />
+              ) : null
+            }
           />
         </>
       ) : (
